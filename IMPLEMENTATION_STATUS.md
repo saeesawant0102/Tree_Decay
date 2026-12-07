@@ -9,7 +9,7 @@
 | Field | Value |
 |---|---|
 | Last updated | 2026-12-07 |
-| Updated by | Person 1 (Antigravity coding agent) |
+| Updated by | Person 1 (Saee) |
 | Repository inspected? | **YES — local workspace and `origin` (`https://github.com/saeesawant0102/Tree_Decay.git`) inspected (2026-12-07).** `main` and `develop` initialized with Phase 0 baseline (`2ef8908`); Phase 1 committed and pushed on `phase-1/dataset-pipeline`. |
 | Git branch / commit | `phase-1/dataset-pipeline` (implementation commit `1135397`, branched from `develop` at `2ef8908`) |
 | Documents version | MASTER_PROJECT.md 0.1.0 |
