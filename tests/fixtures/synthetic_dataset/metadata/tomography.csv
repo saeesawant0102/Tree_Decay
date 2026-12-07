@@ -1,0 +1,10 @@
+tree_id,tomography_date,compromised_pct,y_30,y_20,y_40,tomography_device,tomography_method,quality_flag,ambiguous_flag,drilling_performed,sampling_probability,sampling_stratum,notes,data_provenance,schema_version
+SYN_0001,2026-05-15,30.0,1,1,0,,,ok,False,False,0.25,broadleaf_low_low,synthetic fixture,synthetic,0.1.0-provisional
+SYN_0002,2026-05-15,24.2,0,1,0,,,ok,True,False,0.5,broadleaf_low_low,synthetic fixture,synthetic,0.1.0-provisional
+SYN_0003,2026-05-15,25.1,0,1,0,,,ok,False,False,0.25,ficus_low_low,synthetic fixture,synthetic,0.1.0-provisional
+SYN_0004,2026-05-15,60.8,1,1,1,,,ok,False,False,0.5,broadleaf_low_low,synthetic fixture,synthetic,0.1.0-provisional
+SYN_0005,2026-05-15,18.2,0,0,0,,,ok,False,False,0.25,broadleaf_low_low,synthetic fixture,synthetic,0.1.0-provisional
+SYN_0006,2026-05-15,11.1,0,0,0,,,ok,False,False,0.5,ficus_low_low,synthetic fixture,synthetic,0.1.0-provisional
+SYN_0007,2026-05-15,48.4,1,1,1,,,ok,False,False,0.25,broadleaf_low_low,synthetic fixture,synthetic,0.1.0-provisional
+SYN_0008,2026-05-15,2.1,0,0,0,,,ok,False,False,0.5,broadleaf_low_low,synthetic fixture,synthetic,0.1.0-provisional
+SYN_0009,2026-05-15,5.8,0,0,0,,,ok,False,False,0.25,ficus_low_low,synthetic fixture,synthetic,0.1.0-provisional

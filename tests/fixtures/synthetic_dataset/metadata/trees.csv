@@ -1,0 +1,13 @@
+tree_id,species,species_group,dbh_cm,height_m,crown_size_m,pit_length_m,pit_width_m,excavation_history,pruning_history,wind_exposure,site_type,street_block_id,ward_id,latitude,longitude,severe_visible_defect_flag,data_provenance,schema_version
+SYN_0001,Peltophorum pterocarpum,broadleaf,40.6,7.4,,1.5,1.5,,,,street,B01,W01,,,True,synthetic,0.1.0-provisional
+SYN_0002,Samanea saman,broadleaf,82.9,14.2,,1.5,1.5,,,,street,B02,W02,,,False,synthetic,0.1.0-provisional
+SYN_0003,Ficus benghalensis,ficus,65.4,18.0,,1.5,1.5,,,,street,B03,W03,,,False,synthetic,0.1.0-provisional
+SYN_0004,Peltophorum pterocarpum,broadleaf,38.2,10.7,,1.5,1.5,,,,street,B04,W01,,,False,synthetic,0.1.0-provisional
+SYN_0005,Samanea saman,broadleaf,81.9,8.9,,1.5,1.5,,,,street,B05,W02,,,False,synthetic,0.1.0-provisional
+SYN_0006,Ficus benghalensis,ficus,88.3,17.8,,1.5,1.5,,,,street,B06,W03,,,False,synthetic,0.1.0-provisional
+SYN_0007,Peltophorum pterocarpum,broadleaf,56.9,7.8,,1.5,1.5,,,,street,B01,W01,,,False,synthetic,0.1.0-provisional
+SYN_0008,Samanea saman,broadleaf,57.6,10.7,,1.5,1.5,,,,street,B02,W02,,,True,synthetic,0.1.0-provisional
+SYN_0009,Ficus benghalensis,ficus,59.9,9.3,,1.5,1.5,,,,street,B03,W03,,,False,synthetic,0.1.0-provisional
+SYN_0010,Peltophorum pterocarpum,broadleaf,71.8,17.4,,1.5,1.5,,,,street,B04,W01,,,False,synthetic,0.1.0-provisional
+SYN_0011,Samanea saman,broadleaf,79.7,8.8,,1.5,1.5,,,,street,B05,W02,,,False,synthetic,0.1.0-provisional
+SYN_0012,Ficus benghalensis,ficus,58.7,6.0,,1.5,1.5,,,,street,B06,W03,,,False,synthetic,0.1.0-provisional

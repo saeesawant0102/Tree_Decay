@@ -1,0 +1,9 @@
+# OPTIONAL GPU SUPPORT (informational notes only — no pipeline step requires CUDA).
+#
+# All Phase 1–5 code is CPU-first and falls back to CPU automatically when CUDA is unavailable.
+# If you have an NVIDIA GPU and want CUDA-accelerated PyTorch:
+#   1. Install the CPU dependencies first: pip install -r requirements.txt
+#   2. Install the CUDA wheel of torch matching your driver from https://pytorch.org/get-started/locally/
+#      Example (CUDA 12.1):
+#      pip install --index-url https://download.pytorch.org/whl/cu121 torch
+#   3. Set `device: cuda` (or `device: auto`) in your config.

@@ -1,0 +1,14 @@
+# Provisional dataset configuration (schema v0.1.0-provisional, DR-36).
+# View count and azimuth convention per DR-21; thresholds locked per DR-01, DR-02.
+
+schema_version: "0.1.0-provisional"
+provisional: true
+
+v_max: 6
+azimuth_slots_deg: [0, 60, 120, 180, 240, 300]
+azimuth_convention: "north_0_clockwise_deg"   # [0, 360), geographic north = 0, clockwise
+azimuth_tolerance_deg: 15.0                  # configurable warning threshold vs nominal slot
+
+thresholds:
+  primary: 0.30
+  sensitivity: [0.20, 0.40]
