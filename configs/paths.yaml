@@ -1,0 +1,9 @@
+# Path configuration for Urban Tree Internal-Decay Screening.
+# Environment variables TREESCREEN_DATA_ROOT and TREESCREEN_OUTPUT_ROOT override these defaults.
+# Never commit personal local paths or secrets to this file.
+
+data_root: null          # Resolved from $TREESCREEN_DATA_ROOT
+output_root: "./outputs"  # Overridden by $TREESCREEN_OUTPUT_ROOT if set
+dataset_config: "configs/dataset.yaml"
+device: "auto"            # auto | cpu | cuda
+base_seed: 12345

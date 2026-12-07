@@ -1,0 +1,6 @@
+dataset_version: 0.1.0-synthetic-seed12345
+schema_version: 0.1.0-provisional
+dataset_status: SYNTHETIC_FIXTURE
+data_provenance: synthetic
+checksum_file: metadata/checksums.sha256
+notes: "SYNTHETIC DATA ONLY \u2014 for software verification, not a scientific result."
