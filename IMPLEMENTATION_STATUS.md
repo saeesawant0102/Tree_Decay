@@ -10,8 +10,8 @@
 |---|---|
 | Last updated | 2026-12-07 |
 | Updated by | Person 1 (Antigravity coding agent) |
-| Repository inspected? | **YES — local workspace inspected (2026-12-07).** Git initialized locally; `origin` (`https://github.com/saeesawant0102/Tree_Decay.git`) fetched and confirmed empty (0 remote refs). |
-| Git branch / commit | `phase-1/dataset-pipeline` (unborn — no commits yet) |
+| Repository inspected? | **YES — local workspace and `origin` (`https://github.com/saeesawant0102/Tree_Decay.git`) inspected (2026-12-07).** `main` and `develop` initialized with Phase 0 baseline (`2ef8908`); Phase 1 committed and pushed on `phase-1/dataset-pipeline`. |
+| Git branch / commit | `phase-1/dataset-pipeline` (implementation commit `1135397`, branched from `develop` at `2ef8908`) |
 | Documents version | MASTER_PROJECT.md 0.1.0 |
 
 ## Evidence ladder (copied from MASTER §0.1 for convenience)
@@ -27,7 +27,7 @@ Phase statuses: `NOT STARTED`, `IN PROGRESS`, `BLOCKED`, `IMPLEMENTED`, `TESTED`
 | Phase | Owner | Status | Evidence level reached | Handoff ready? | Blocked by |
 |---|---|---|---|---|---|
 | Phase 0 — lead prerequisites (repo, PDF in `docs/reference/`, prototype reconciliation) | Project lead | IN PROGRESS | — | n/a | R-01…R-04 outstanding (`Urban_Tree_Screening_Paper_Updated.pdf` verified in `docs/reference/`; prototype not supplied) |
-| Phase 1 — Dataset engineering | Person 1 | TESTED | SYNTHETIC-VERIFIED | Ready for PR / Lead review (H7 pending push) | Real data PENDING; Lead review/merge (H8) & Person 2 inspection (H10) pending |
+| Phase 1 — Dataset engineering | Person 1 | TESTED | SYNTHETIC-VERIFIED | Ready for PR / Lead review (H7 pushed) | Real data PENDING; Lead review/merge (H8) & Person 2 inspection (H10) pending |
 | Phase 2 — Features | Person 2 | NOT STARTED | PLANNED | No | Phase 1 |
 | Phase 3 — Classical anomaly + B1/B2 | Person 3 | NOT STARTED | PLANNED | No | Phase 2 |
 | Phase 4 — Quantum + gating | Person 4 | NOT STARTED | PLANNED | No | Phase 3; **DR-31 circuit approval (BLOCKED BY DESIGN APPROVAL)** |
@@ -313,7 +313,7 @@ None. (Approved *project decisions* of 2026-12-06 are APD entries DR-19…DR-30 
 
 | Phase | H1 impl | H2 unit | H3 integ | H4 docs | H5 status | H6 outputs | H7 push | H8 review+merge | H9 handoff note | H10 next member inspected merged repo | Phase status |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | ☑ | ☑ (synthetic) | ☐ (producer only; P2 pending) | ☑ | ☑ | ☑ (synthetic fixture) | ☐ | ☐ | ☑ | ☐ | TESTED |
+| 1 | ☑ | ☑ (synthetic) | ☐ (producer only; P2 pending) | ☑ | ☑ | ☑ (synthetic fixture) | ☑ | ☐ | ☑ | ☐ | TESTED |
 | 2 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | NOT STARTED |
 | 3 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | NOT STARTED |
 | 4 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | NOT STARTED |
@@ -335,7 +335,7 @@ None. (Approved *project decisions* of 2026-12-06 are APD entries DR-19…DR-30 
 
 | Date | Author | Change | Docs touched |
 |---|---|---|---|
-| 2026-12-07 | Person 1 (agent) | Verified `docs/reference/Urban_Tree_Screening_Paper_Updated.pdf` (`770,840` bytes); created and validated empty real-data skeleton at `%USERPROFILE%\treescreen_data` (`EMPTY_PENDING_REAL_DATA`, F1/F3 approved); prepared Phase 1 commit and push to `origin`. Real dataset acquisition and validation remain PENDING. | `IMPLEMENTATION_STATUS.md`, `README.md`, `docs/handoffs/phase_1_handoff.md` |
+| 2026-12-07 | Person 1 (agent) | Verified `docs/reference/Urban_Tree_Screening_Paper_Updated.pdf` (`770,840` bytes); created and validated empty real-data skeleton at `%USERPROFILE%\treescreen_data` (`EMPTY_PENDING_REAL_DATA`, F1/F3 approved); initialized `main`/`develop` (`2ef8908`) and committed (`1135397`) + pushed Phase 1 on `phase-1/dataset-pipeline` (H7 complete). Real dataset acquisition and validation remain PENDING. | `IMPLEMENTATION_STATUS.md`, `README.md`, `docs/handoffs/phase_1_handoff.md` |
 | 2026-12-07 | Person 1 (agent) | Installed Python 3.11.9 via winget, created `.venv`, pinned `requirements*.txt`, fixed `.gitignore` (`!tests/fixtures/**`) and duplicate-`tree_id` handling in `validate.py`, generated `tests/fixtures/synthetic_dataset/`, verified `pytest` (`36 passed, 1 real_data skipped`, 90% cov), `ruff`, `black`, and CLI scripts `00`–`02` on synthetic data. Marked Phase 1 `TESTED` (`SYNTHETIC-VERIFIED`). F1/F3 real skeleton and PDF placement remain pending. | `IMPLEMENTATION_STATUS.md`, `README.md`, `docs/handoffs/phase_1_handoff.md`, `.gitignore`, `requirements*.txt`, `src/treescreen/data/validate.py`, `tests/*` |
 | 2026-12-07 | Person 1 (agent) | Initialized local Git repo (`origin` empty), checked out `phase-1/dataset-pipeline`, wrote P1-T01..P1-T10 code/configs/docs/tests and draft `CR-1`. Blocked on Python 3.11 installation before running `.venv` install and tests. | `IMPLEMENTATION_STATUS.md`, `README.md`, `docs/handoffs/phase_1_handoff.md` |
 | 2026-12-06 | Documentation generation session | Initial creation of MASTER_PROJECT.md, IMPLEMENTATION_STATUS.md, README.md from the PDF and the project-lead decisions of 2026-12-06. No repository was accessible; all phases NOT STARTED; prototype recorded as REPORTED, UNVERIFIED. | all three |

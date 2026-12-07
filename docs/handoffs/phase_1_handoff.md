@@ -1,8 +1,8 @@
 # Phase 1 handoff — 2026-12-07
 
 - Author: Person 1
-- Branch / commit: `phase-1/dataset-pipeline` (unborn branch — no commits made yet)
-- Merged into develop: No (remote `origin` is currently empty; no `develop` branch exists yet)
+- Branch / commit: `phase-1/dataset-pipeline` (implementation commit `1135397`, branched from `develop` at `2ef8908`; pushed to `origin`)
+- Merged into develop: No (PR into `develop` ready for Lead review per H8)
 - Status: **TESTED (`SYNTHETIC-VERIFIED`)** — NOT `COMPLETED` (awaiting Lead review/merge H8 and Person 2 inspection H10; real dataset acquisition and validation remain PENDING)
 
 ---
