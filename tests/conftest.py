@@ -57,3 +57,29 @@ def real_data_root() -> Path:
     if report.summary.get("data_provenance") != "real":
         pytest.skip("Data root does not contain real-provenance data; skipping real_data test.")
     return root
+
+
+# ---------------------------------------------------------------------------
+# Phase 2 fixtures (synthetic scenes with known ground truth)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="session")
+def scene_root(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Session-wide synthetic-scene data root. Treat as READ-ONLY (copy before writing)."""
+    from treescreen.features.synthetic_scenes import generate_synthetic_scene_dataset
+
+    return generate_synthetic_scene_dataset(
+        tmp_path_factory.mktemp("scenes") / "root", n_trees=8, seed=2026
+    )
+
+
+@pytest.fixture(scope="session")
+def scene_extraction(scene_root: Path):
+    """Feature extraction of ``scene_root`` with the default configs/features.yaml."""
+    from treescreen.data.loaders import TreeDataset
+    from treescreen.features.assemble import extract_features
+    from treescreen.features.config import load_feature_config
+
+    cfg = load_feature_config(Path(__file__).resolve().parents[1] / "configs" / "features.yaml")
+    return extract_features(TreeDataset.from_root(scene_root), cfg, keep_masks=True)
