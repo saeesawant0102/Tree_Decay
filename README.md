@@ -33,11 +33,24 @@ Details and equations: [`MASTER_PROJECT.md`](MASTER_PROJECT.md) §7–§8.
 
 ```mermaid
 flowchart LR
-    D["Phase 1: dataset + splits"] --> F["Phase 2: features"]
-    F --> A["Phase 3: anomaly detection (classical + quantum), gate, B1/B2"]
-    A --> M["Phase 4: multi-view model + evaluation"]
+    D["Phase 1: dataset schema, loaders, validation, splits"] --> F["Phase 2: features (masks, a, s, lean, tau, q)"]
+    subgraph P3["Phase 3: anomaly detection + gating"]
+        C["Classical track: Mahalanobis, AE, unentangled, percentile, audit, B1/B2"]
+        Q["Quantum + gate track: QAE (after DR-31), unentangled circuit, dynamic gate"]
+        C -- "score interface (C3)" --> Q
+    end
+    F -- "feature tables (C2)" --> C
+    F -- "feature tables (C2)" --> Q
+    subgraph P4["Phase 4: model + evaluation"]
+        R["P4-T01: download real dataset, validate, re-run splits + features"] --> M["Multi-view model, nested CV, calibration, evaluation, ranking"]
+    end
+    Q -- "gated features (C4)" --> M
+    C -- "B1/B2 + scores (C3)" --> M
+    D -. "splits, labels, p_i" .-> M
     F -. "trunk boxes for B3" .-> M
 ```
+
+Phases 1–3 are built and tested on synthetic data. Real data first enters at the start of Phase 4 (P4-T01). Every result is labelled `synthetic` or `real`, and the system only prioritises trees for inspection; it never certifies a tree as safe.
 
 The plan has **four phases** since CR-2 (2026-12-11, `docs/decisions/CR-2-four-phase-restructure.md`). The former Phases 3 (classical anomaly) and 4 (quantum + gating) are now the two tracks of Phase 3, and the former Phase 5 is now Phase 4.
 
