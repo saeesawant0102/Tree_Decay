@@ -5,11 +5,11 @@
 
 | Field | Value |
 |---|---|
-| Document version | 0.1.0 (initial blueprint) |
+| Document version | 0.2.0 (2026-12-11: four-phase plan per CR-2; Phase 2 decisions recorded) — was 0.1.0 initial blueprint |
 | Created | 2026-12-06 |
 | Technical authority | `Urban_Tree_Decay_Screening_Literature_Review_and_Algorithm.pdf` (dated 5 Dec 2026), referred to below as **"the PDF"** |
 | Project decisions authority | Project-lead decisions of 2026-12-06 (recorded in §36 Decision Register as *APD*) |
-| Team | Person 1 … Person 5 (placeholders; replace later without changing responsibilities) |
+| Team | Person 1 … Person 5 (placeholders; replace later without changing responsibilities). Since CR-2 there are **four phases**: Persons 3 and 4 share Phase 3 (two tracks); Person 5 owns Phase 4 |
 | Repository | `<REPO_NAME>` at `<GITHUB_URL_PENDING>` (see DR-68) |
 | Python | 3.11, CPU-first |
 
@@ -350,19 +350,19 @@ flowchart LR
         B2 --> B3["Common 3D lean fit t_x, t_y"]
         B3 --> B4["Feature tables + masks + quality q"]
     end
-    subgraph P3["Phase 3 - Classical (Person 3)"]
+    subgraph P3["Phase 3a - Classical track (Person 3)"]
         C1["Mahalanobis"]
         C2["Classical AE 4-2-4"]
         C3["Unentangled closed form"]
         C4["Percentile scorer + audit"]
         C5["B1 logistic, B2 boosting + RF"]
     end
-    subgraph P4["Phase 4 - Quantum + Gate (Person 4)"]
+    subgraph P4["Phase 3b - Quantum + gate track (Person 4)"]
         D1["QAE, 4 rotations, 32 angles"]
         D2["Unentangled circuit control"]
         D3["Dynamic gate g = 1 + tanh"]
     end
-    subgraph P5["Phase 5 - Model + Evaluation (Person 5)"]
+    subgraph P5["Phase 4 - Model + Evaluation (Person 5)"]
         E1["Multi-view model"] --> E2["Nested CV, calibration"]
         E2 --> E3["B0-B3, M0-M4 evaluation"]
         E3 --> E4["Robustness + inspection ranking"]
@@ -390,12 +390,10 @@ flowchart LR
 flowchart TD
     P0["Phase 0 - Project lead: repo skeleton, PDF in docs/reference, prototype reconciliation"] --> P1
     P1["Phase 1 Dataset (Person 1)"] --> P2["Phase 2 Features (Person 2)"]
-    P2 --> P3["Phase 3 Classical anomaly + B1/B2 (Person 3)"]
-    P3 --> P4["Phase 4 Quantum + gating (Person 4)"]
-    P4 --> P5["Phase 5 Model + evaluation (Person 5)"]
-    P2 -. "feature schema" .-> P4
-    P2 -. "trunk bbox for B3" .-> P5
-    P1 -. "splits, labels, p_i" .-> P5
+    P2 --> P3["Phase 3 Anomaly detection (classical + quantum), gating, B1/B2 (Persons 3 + 4)"]
+    P3 --> P4["Phase 4 Model + evaluation (Person 5)"]
+    P2 -. "trunk bbox for B3" .-> P4
+    P1 -. "splits, labels, p_i" .-> P4
 ```
 
 ## 13. End-to-end pipeline
@@ -410,7 +408,7 @@ flowchart TD
 
 > **Anomaly scores are never precomputed globally.** They are recomputed inside each CV training set to prevent leakage (see §21). Standalone scripts produce per-fold diagnostics only.
 
-## 14. Classical anomaly detection (Phase 3)
+## 14. Classical anomaly detection (Phase 3, classical track)
 
 | Detector | Definition | Key design decisions |
 |---|---|---|
@@ -420,7 +418,7 @@ flowchart TD
 
 All three expose `fit`, `distance` and plug into the same `PercentileScorer` (§30.3). The sensitivity audit (§8.2 item 7) is implemented once and reused by Phase 4.
 
-## 15. Quantum anomaly detection (Phase 4)
+## 15. Quantum anomaly detection (Phase 3, quantum track)
 
 **Framework (APD, DR-19):** PennyLane, `default.qubit`. Training: analytic statevector (`shots=None`). Primary finite-shot evaluation: 10,000 shots. Shot sensitivity: 1,000 and 5,000 where feasible. Seeds fixed and configurable. **Hardware execution is not part of the initial scope; hardware noise models are a later optional extension, not an existing capability.** Simulator output must never be described as quantum-hardware output; analytic and finite-shot results must be labelled separately.
 
@@ -454,13 +452,13 @@ The measurement convention and score interface must be agreed in writing (`docs/
 
 **Parameter budgets (PDF known issue):** QAE has 32 trainable values; the classical AE (4→2→4) has 22. The PDF also notes that the quantum repair was chosen using made-up data. Record both facts and report them with every QAE-vs-AE comparison (DR-54). Parity of optimiser, steps and restarts must be documented.
 
-## 16. Dynamic reliability gating (Phase 4)
+## 16. Dynamic reliability gating (Phase 3, gating track)
 
 `g_vj = 1 + tanh(γ_j ρ_v + δ_j q_vj)`, `z_v = g_v ⊙ x_v`. M0 = identity (no gate). M1–M4 differ **only** in which detector supplies ρ_v. The gate is a hypothesis to test, not an established benefit (PDF).
 
 Open design decisions: learnability/initialisation of γ_j, δ_j; whether the gated x is standardised; whether ρ is detached from the graph (DR-53). The PDF's 32-scalar accounting counted γ as learned (4 values), so γ learnable is the default proposal, pending approval.
 
-## 17. Multi-view model (Phase 5)
+## 17. Multi-view model (Phase 4)
 
 ```mermaid
 flowchart LR
@@ -566,7 +564,7 @@ All covariates are supplied to every model (PDF: baselines were weaker than the 
 | L9 | p_i preserved from the sampling design; weights never re-estimated from test data |
 | L10 | Scores/features cached only with keys (outer fold, inner fold, detector, seed, config hash) |
 
-## 22. Robustness analysis (Phase 5, with Phase 3/4 hooks)
+## 22. Robustness analysis (Phase 4, with Phase 3 hooks)
 
 | Check | Notes |
 |---|---|
@@ -656,7 +654,7 @@ CPU-first: no step may require CUDA; device selection is configuration (`device:
 │   ├── __init__.py
 │   ├── common/                           [P1] config.py, seeds.py, device.py, logging.py, manifest.py, constants.py
 │   ├── data/                             [P1] schema.py, validate.py, loaders.py, preprocess.py, splits.py, synthetic.py
-│   ├── features/                         [P2] segmentation/, descriptors.py, lean.py, thermal.py, quality.py, assemble.py, store.py, viz.py, repeatability.py
+│   ├── features/                         [P2] config.py, segmentation/, descriptors.py, ground_plane.py, lean.py, thermal.py, quality.py, assemble.py, store.py, viz.py, repeatability.py, synthetic_scenes.py
 │   ├── anomaly/                          [P3] base.py, sound_views.py, mahalanobis.py, classical_ae.py, unentangled.py, percentile.py, audit.py
 │   ├── baselines/                        [P3: b1_logistic.py, b2_trees.py] [P5: b0_visual.py, b3_image.py]
 │   ├── quantum/                          [P4] encoding.py, circuit.py, qae.py, unentangled_circuit.py, shots.py, noise.py(optional)
@@ -677,7 +675,8 @@ CPU-first: no step may require CUDA; device selection is configuration (`device:
 │   ├── 09_robustness.py                  [P5]
 │   ├── 10_inspection_ranking.py          [P5]
 │   ├── 11_pilot_repeatability.py         [P2]
-│   └── 12_run_pipeline_synthetic.py      [P5] end-to-end smoke run on synthetic data
+│   ├── 12_run_pipeline_synthetic.py      [P5] end-to-end smoke run on synthetic data
+│   └── 13_download_dataset.py            [P5] download real dataset to $TREESCREEN_DATA_ROOT + checksum verify (P4-T01, DR-72)
 ├── tests/
 │   ├── conftest.py                       [P1] markers: synthetic, real_data, slow, gpu, quantum
 │   ├── fixtures/                         [P1] tiny synthetic dataset (provenance=synthetic)
@@ -710,7 +709,10 @@ Not committed: raw images, private information, credentials, `.env`, model check
 
 | File | Purpose | Inputs | Outputs | Depends on |
 |---|---|---|---|---|
-| `features/segmentation/` | Trunk, decay-cue, root annulus, sealed-area masks with documented model/weights | RGB image | binary masks + QC overlays | loaders, DR-41 |
+| `features/config.py` | Typed loader/validator for `configs/features.yaml` | YAML | `FeatureConfig` | common.config |
+| `features/segmentation/` | Trunk, decay-cue and sealed-surface masks; backends `color_threshold` (synthetic placeholder) and `manual`; SAM/Mask2Former PLANNED | RGB image | binary masks | loaders, DR-41 |
+| `features/ground_plane.py` | Root-zone annulus (geometric) and ground-plane-weighted s_v | trunk mask, DBH, distance | annulus, s_v | descriptors, DR-42 |
+| `features/synthetic_scenes.py` | Pinhole-rendered synthetic scenes with ground truth (tests only) | seed | data root + truth | data.schema |
 | `features/descriptors.py` | a_v, s_v (ground-plane corrected), κ_v | masks | per-view scalars | segmentation |
 | `features/lean.py` | Eq. A fit, conditioning check, λ_v, residual | κ_v, θ_v, m_v | t_x, t_y, λ, rmse, validity | descriptors |
 | `features/thermal.py` | T_trunk, T_ref, τ with calibration status flag | AM/PM thermal + masks | τ_v, `tau_is_calibrated` | DR-32, DR-33 |
@@ -719,7 +721,7 @@ Not committed: raw images, private information, credentials, `.env`, model check
 | `features/viz.py` | QC overlays and descriptor plots | masks/features | PNG | — |
 | `features/repeatability.py` | Test-retest SD of τ, segmentation overlap (IoU/Dice) | pilot repeat sessions | report | DR-65, DR-71 |
 
-### 26.3 Phase 3 files [P3]
+### 26.3 Phase 3 files — classical track [P3]
 
 | File | Purpose | Inputs | Outputs | Depends on |
 |---|---|---|---|---|
@@ -732,7 +734,7 @@ Not committed: raw images, private information, credentials, `.env`, model check
 | `anomaly/audit.py` | ±3 SD one-cue audit, AUC | held-back sound views | audit table | detectors |
 | `baselines/b1_logistic.py`, `b2_trees.py` | B1, B2 | tree-level cues + covariates | probabilities | features |
 
-### 26.4 Phase 4 files [P4]
+### 26.4 Phase 3 files — quantum and gating track [P4]
 
 | File | Purpose | Inputs | Outputs | Depends on |
 |---|---|---|---|---|
@@ -745,7 +747,7 @@ Not committed: raw images, private information, credentials, `.env`, model check
 | `gating/gated_features.py` | Wire M1–M4 detector → gated tensors | detector, tensors | gated tensors | P3 interface |
 | `docs/design/qae_circuit_spec.md` | Circuit spec for approval | — | approved spec | — |
 
-### 26.5 Phase 5 files [P5]
+### 26.5 Phase 4 files [P5]
 
 | File | Purpose | Inputs | Outputs | Depends on |
 |---|---|---|---|---|
@@ -760,15 +762,17 @@ Not committed: raw images, private information, credentials, `.env`, model check
 
 ---
 
-## 27. Five implementation phases
+## 27. Four implementation phases (CR-2, 2026-12-11; previously five)
 
 ### 27.1 Sequence, effort, and Phase 0
 
-Phases run **sequentially**: each begins from the *merged* repository state of the previous phase. Informal effort shares (planning estimates, not measurements): P1 ≈ 15 %, P2 ≈ 25 %, P3 ≈ 15 %, P4 ≈ 20 %, P5 ≈ 25 %. Persons 1 and 3 have lighter loads and may be assigned review duties by the project lead; this does not change responsibilities.
+Phases run **sequentially**: each begins from the *merged* repository state of the previous phase. Informal effort shares (planning estimates, not measurements): Phase 1 ≈ 15 %, Phase 2 ≈ 25 %, Phase 3 ≈ 35 % (classical track ≈ 15 %, quantum and gating track ≈ 20 %), Phase 4 ≈ 25 %. Person 1 has a lighter load and may be assigned review duties by the project lead; this does not change responsibilities.
 
-**Permitted non-sequential preparation** (documentation only, no merges of code to `develop` out of order): Person 4 may draft `qae_circuit_spec.md` while Phases 2–3 proceed, so approval is not on the critical path. Person 5 may draft `docs/model_spec.md` and `evaluation_protocol.md`.
+**Old → new phase map (CR-2):** old Phase 1 → Phase 1; old Phase 2 → Phase 2; old Phase 3 (classical anomaly + B1/B2) **and** old Phase 4 (quantum + gating) → **Phase 3**; old Phase 5 (model + evaluation) → **Phase 4**. Task IDs were renumbered; each new task lists its former ID.
 
-**Phase 0 — project-lead prerequisites (not a sixth phase):**
+**Permitted non-sequential preparation** (documentation only, no merges of code to `develop` out of order): Person 4 may draft `qae_circuit_spec.md` while Phase 2 proceeds, so approval is not on the critical path. Person 5 may draft `docs/model_spec.md` and `evaluation_protocol.md` during Phase 3.
+
+**Phase 0 — project-lead prerequisites (not a fifth phase):**
 
 | Task | Output |
 |---|---|
@@ -827,66 +831,66 @@ Phases run **sequentially**: each begins from the *merged* repository state of t
 **Outputs:** structured validated numerical feature dataset (§30.2) + code + docs + tests. **Downstream models must not repeat segmentation.**
 **Consumed by:** Persons 3, 4, 5 via Contract C2.
 
-#### PHASE 3 — Classical Anomaly Detection and Baselines (Person 3, branch `phase-3/classical-anomaly`)
+#### PHASE 3 — Anomaly Detection (Classical + Quantum), Dynamic Gating and Tabular Baselines (Persons 3 and 4, branch `phase-3/anomaly-gating`)
+
+*Created by CR-2 (2026-12-11) by merging the former Phase 3 (classical anomaly + B1/B2) and former Phase 4 (quantum + gating). The work is unchanged; only its grouping changed.* The phase has two tracks that share one branch and one handoff:
+
+* **Classical track — Person 3:** interface, `SoundViewSet`, Mahalanobis, classical AE, closed-form unentangled score, `PercentileScorer`, audit, B1/B2.
+* **Quantum and gating track — Person 4:** circuit specification (DR-31), fixed encoding and rotations, QAE, unentangled circuit, finite shots, `DynamicGate`.
 
 **Previous work expected:** merged Phases 1–2; feature tables loadable; descriptor units/NaN conventions documented.
-**Inspect first:** `src/treescreen/features/store.py`, `docs/feature_spec.md`, `features_*.parquet` (or synthetic equivalents), `docs/handoffs/phase_2_handoff.md`.
+**Inspect first:** `src/treescreen/features/store.py`, `docs/feature_spec.md`, `features_*.parquet` (or synthetic equivalents from `scripts/03_extract_features.py`), `docs/handoffs/phase_2_handoff.md`.
+**Internal order:** P3-T01 (interface) is agreed by both tracks **before** any detector code. The two tracks then proceed in parallel. P3-T14 (gate) starts once `PercentileScorer` (P3-T07) is merged on the phase branch. P3-T10 (circuit) waits for lead approval of P3-T02.
 **Tasks:**
 
-| ID | Task |
-|---|---|
-| P3-T01 | `docs/anomaly_interface.md`: protocol, score direction, percentile convention — **agree with Person 4 before coding** |
-| P3-T02 | `SoundViewSet` leakage guard (DR-47) |
-| P3-T03 | Mahalanobis (regularisation DR-50) |
-| P3-T04 | Classical AE 4→2→4 (DR-49), parameter count logged |
-| P3-T05 | Closed-form unentangled score + circular mean (**sole owner**; Person 4 implements the circuit) |
-| P3-T06 | `PercentileScorer` on held-back sound views (DR-48) |
-| P3-T07 | Sensitivity audit utility (DR-51) |
-| P3-T08 | B1 logistic regression and B2 boosting + RF (DR-57) |
-| P3-T09 | Reproducible train/eval utilities; tests; documentation; handoff |
+| ID | Track | Task (former ID) |
+|---|---|---|
+| P3-T01 | both | `docs/anomaly_interface.md`: protocol, score direction, percentile convention — **agreed in writing by Persons 3 and 4 before coding** (old P3-T01) |
+| P3-T02 | quantum | **Circuit design spec (`docs/design/qae_circuit_spec.md`) — submit for approval; circuit stays BLOCKED until approved** (old P4-T01) |
+| P3-T03 | classical | `SoundViewSet` leakage guard (DR-47) (old P3-T02) |
+| P3-T04 | classical | Mahalanobis (regularisation DR-50) (old P3-T03) |
+| P3-T05 | classical | Classical AE 4→2→4 (DR-49), parameter count logged (old P3-T04) |
+| P3-T06 | classical | Closed-form unentangled score + circular mean (**Person 3 sole owner**; Person 4 implements the circuit) (old P3-T05) |
+| P3-T07 | classical | `PercentileScorer` on held-back sound views (DR-48) (old P3-T06) |
+| P3-T08 | classical | Sensitivity audit utility (DR-51), reused by the quantum track (old P3-T07) |
+| P3-T09 | quantum | Fixed encoding, cue-order rotations, trash-qubit loss, percentile aggregation, parameter bookkeeping (allowed before approval) (old P4-T02) |
+| P3-T10 | quantum | Approved circuit + QAE training and distance (**after DR-31 approval only**) (old P4-T03) |
+| P3-T11 | quantum | One-RY-per-qubit unentangled circuit; equivalence test with P3-T06; finite-shot deviation quantified (old P4-T04) |
+| P3-T12 | quantum | Finite-shot evaluation at 10,000 (primary) and 1,000/5,000 (sensitivity) with seeds (old P4-T05) |
+| P3-T13 | both | Training-budget parity documentation, QAE (32) vs classical AE (22) (DR-54) (old P4-T06) |
+| P3-T14 | gating | `DynamicGate` module and gated-feature builder for M1–M4; M0 identity (DR-53) (old P4-T07) |
+| P3-T15 | quantum | Simulator assumptions and shot documentation; optional noise hook (DR-56) (old P4-T08) |
+| P3-T16 | classical | B1 logistic regression and B2 boosting + RF (DR-57) (old P3-T08) |
+| P3-T17 | both | Reproducible train/eval utilities; tests (detectors, leakage guard, percentile bounds, circuit dimensions, parameter count 8×4 = 32, loss, equivalence, gate shapes); documentation (`anomaly_interface.md`, `gating_spec.md`); handoff (old P3-T09 + P4-T09) |
 
-**Outputs:** detectors, standardised score interface (§30.3), baselines, tests, docs.
-**Consumed by:** Person 4 (interface, percentile, audit, unentangled reference) and Person 5 (B1/B2, scores).
+**Outputs:** detectors (Mahalanobis, AE, unentangled closed form, QAE once approved, unentangled circuit), standardised score interface (§30.3), percentile scaler, audit, `DynamicGate` + gated-feature interface (§30.4), B1/B2, configs (`anomaly.yaml`, `quantum.yaml`, `gate.yaml`), tests, docs.
+**Consumed by:** Person 5 (Phase 4) through Contracts C3 and C4.
+**DR-31 rule:** Phase 3 may be handed off with P3-T10 still **BLOCKED BY DESIGN APPROVAL**, provided the deferral is recorded under H1 with owner and reason. Phase 4 then runs B1–B3 and M0–M3. M4 is added when the circuit is approved and merged, and the primary contrast M4 vs M2 is reported only after that.
+**Blockers/pending:** DR-31, 47–57.
 
-#### PHASE 4 — Quantum Anomaly Detection and Dynamic Gating (Person 4, branch `phase-4/quantum-gating`)
+#### PHASE 4 — Multi-View Model, Training, Integration and Evaluation (Person 5, branch `phase-4/multiview-evaluation`)
 
-**Previous work expected:** merged Phases 1–3; `AnomalyDetector`, `PercentileScorer`, audit, closed-form unentangled merged and tested.
-**Inspect first:** `src/treescreen/anomaly/*`, `docs/anomaly_interface.md`, `docs/feature_spec.md`, `configs/anomaly.yaml`, Phase 3 handoff.
+*Former Phase 5, renumbered by CR-2 (2026-12-11); content unchanged.*
+
+**Previous work expected:** merged Phases 1–3.
+**Why the download sits here:** Phases 1–3 are built and tested on synthetic data. Training on real trees and held-out evaluation (Phase 4) are the first steps that cannot produce meaningful results without the real dataset, so acquiring it is Phase 4's first task (P4-T01). Phase 2/3 code is then re-run on the real data as part of that task.
+**Inspect first:** everything under `src/treescreen/` from Phases 1–3, all `docs/*.md`, all handoff files, `configs/*.yaml`, test results.
 **Tasks:**
 
-| ID | Task |
+| ID | Task (former ID) |
 |---|---|
-| P4-T01 | **Circuit design spec (`qae_circuit_spec.md`) — submit for approval; circuit stays BLOCKED until approved** |
-| P4-T02 | Fixed encoding, cue-order rotations, trash-qubit loss, percentile aggregation, parameter bookkeeping (allowed before approval) |
-| P4-T03 | Approved circuit + QAE training and distance (after approval) |
-| P4-T04 | One-RY-per-qubit unentangled circuit; equivalence test with Person 3's closed form; finite-shot deviation quantified |
-| P4-T05 | Finite-shot evaluation at 10,000 (primary) and 1,000/5,000 (sensitivity) with seeds |
-| P4-T06 | Training-budget parity documentation vs classical AE (DR-54) |
-| P4-T07 | `DynamicGate` module and gated-feature builder for M1–M4; M0 identity (DR-53) |
-| P4-T08 | Simulator assumptions and shot documentation; optional noise hook (DR-56) |
-| P4-T09 | Tests (dimensions, parameter count, loss, equivalence, gate shapes), documentation, handoff |
-
-**Outputs:** QAE, quantum score, unentangled circuit, gate, configs, tests, docs, gated-feature interface (§30.4).
-
-#### PHASE 5 — Multi-View Model, Training, Integration and Evaluation (Person 5, branch `phase-5/multiview-evaluation`)
-
-**Previous work expected:** merged Phases 1–4.
-**Inspect first:** everything under `src/treescreen/` from Phases 1–4, all `docs/*.md`, all handoff files, `configs/*.yaml`, test results.
-**Tasks:**
-
-| ID | Task |
-|---|---|
-| P5-T01 | `ViewTensors` builder; cue standardisation (DR-58) |
-| P5-T02 | Multi-view model per §17; `docs/model_spec.md` with exact tensor shapes and where t enters |
-| P5-T03 | Eq. D loss (DR-59), training loop, 10-seed averaging |
-| P5-T04 | Nested CV runner with in-loop detector fitting; tuning with equal budgets (DR-61) |
-| P5-T05 | Calibration (DR-60) |
-| P5-T06 | Metrics, paired block bootstrap, Holm (DR-62, DR-63) |
-| P5-T07 | Baseline integration: B1/B2 from P3; B3 (DR-40); B0 interface and availability reporting (DR-39) |
-| P5-T08 | Robustness suite (DR-52, DR-66) |
-| P5-T09 | Inspection-priority ranking with non-certification statement and severe-defect override |
-| P5-T10 | Exploratory failure analysis (labelled exploratory; DR-67) |
-| P5-T11 | Integration tests, synthetic end-to-end run, final technical documentation |
+| P4-T01 | **Real dataset download and ingestion** (added 2026-12-11, CR-2 amendment): download the real dataset from the shared store (Google Drive, DR-72) into `$TREESCREEN_DATA_ROOT` outside Git with `scripts/13_download_dataset.py`; verify `metadata/checksums.sha256`; run `01_validate_dataset.py` (must be `VALID`), `02_make_splits.py` and `03_extract_features.py` on the real data; record dataset version, fingerprint and provenance `real` in the run manifest. If the data are not yet available, report the phase as BLOCKED BY REAL-DATA AVAILABILITY and continue on synthetic data only, stamped as such (new) |
+| P4-T02 | `ViewTensors` builder; cue standardisation (DR-58) (old P5-T01) |
+| P4-T03 | Multi-view model per §17; `docs/model_spec.md` with exact tensor shapes and where t enters (old P5-T02) |
+| P4-T04 | Eq. D loss (DR-59), training loop, 10-seed averaging (old P5-T03) |
+| P4-T05 | Nested CV runner with in-loop detector fitting; tuning with equal budgets (DR-61) (old P5-T04) |
+| P4-T06 | Calibration (DR-60) (old P5-T05) |
+| P4-T07 | Metrics, paired block bootstrap, Holm (DR-62, DR-63) (old P5-T06) |
+| P4-T08 | Baseline integration: B1/B2 from Phase 3; B3 (DR-40); B0 interface and availability reporting (DR-39) (old P5-T07) |
+| P4-T09 | Robustness suite (DR-52, DR-66) (old P5-T08) |
+| P4-T10 | Inspection-priority ranking with non-certification statement and severe-defect override (old P5-T09) |
+| P4-T11 | Exploratory failure analysis (labelled exploratory; DR-67) (old P5-T10) |
+| P4-T12 | Integration tests, synthetic end-to-end run, final technical documentation (old P5-T11) |
 
 **Outputs:** model, training/evaluation pipelines, benchmark scripts, calibration utilities, ranking output, integration tests, final documentation.
 
@@ -896,9 +900,8 @@ Phases run **sequentially**: each begins from the *merged* repository state of t
 |---|---|
 | 1 | Repo skeleton, schemas, loaders, validation, splits, fixtures, tests, Drive docs |
 | 2 | Segmentation + descriptors + lean + τ + quality + feature tables + loader + QC tools |
-| 3 | Mahalanobis, AE, unentangled, percentile scaler, audit, B1, B2, interface doc |
-| 4 | Approved QAE circuit, QAE score, unentangled circuit, gate, gated features |
-| 5 | Multi-view model, nested CV, calibration, B0–B3/M0–M4 evaluation, robustness, ranking |
+| 3 | Interface doc; Mahalanobis, AE, unentangled (closed form + circuit), percentile scaler, audit; approved QAE circuit + QAE score (or documented DR-31 block); gate and gated features; B1, B2 |
+| 4 | Multi-view model, nested CV, calibration, B0–B3/M0–M4 evaluation, robustness, ranking |
 
 ### 27.4 Formal phase handoff checklist
 
@@ -988,7 +991,7 @@ SCORE_DIRECTION = "higher_is_more_anomalous"
 | Validation | `scripts/01_validate_dataset.py` returns non-zero on any error; warnings listed |
 | Tests required | schema/key validation, missing-file handling, deterministic splits (same seed ⇒ identical splits), block-disjointness, p_i preserved, loader shapes/dtypes, synthetic fixture round-trip |
 
-### 30.2 Contract C2 — Phase 2 → Phases 3, 4, 5
+### 30.2 Contract C2 — Phase 2 → Phases 3 and 4
 
 Files: `processed/features_views.parquet` (one row per primary-session view slot, **all V_MAX slots present**, including masked ones), `processed/features_trees.parquet`, `processed/feature_manifest.json` (schema version, units, model/weights used, calibration status, provenance).
 
@@ -1019,7 +1022,7 @@ Files: `processed/features_views.parquet` (one row per primary-session view slot
 **Loader [DD]:** `load_feature_tables(path) -> FeatureTables(views, trees, manifest)`; `FeatureTables.view_matrix(tree_ids, v_max=6) -> ViewArrays` with `X: float32 (N,V,4)`, `mask: bool (N,V)`, `Q: float32 (N,V,4)`, `azimuth: float32 (N,V)`, `t: float32 (N,2)`, absent slots NaN/False. View order ascending `view_slot`.
 **Validation:** ranges, no NaN where `mask=True`, `lean_valid` documented, unit tests with synthetic data, `scripts/03_extract_features.py` validators exit non-zero on failure.
 
-### 30.3 Contract C3 — Phase 3 → Phases 4 and 5 (anomaly scores)
+### 30.3 Contract C3 — Phase 3 classical track → Phase 3 quantum/gating track and Phase 4 (anomaly scores)
 
 **[DD — to be agreed in `docs/anomaly_interface.md` by Persons 3 and 4]**
 
@@ -1044,7 +1047,7 @@ class PercentileScorer:
 - Convention: **ρ ∈ [0,1], higher = more anomalous, strict "d below d_v"**.
 - Tests: leakage guard (rejects unsound/test trees), direction (shifted views score higher), percentile bounds, determinism by seed, audit returns table with all four cues ± 3 SD.
 
-### 30.4 Contract C4 — Phase 4 → Phase 5 (gate and gated features)
+### 30.4 Contract C4 — Phase 3 → Phase 4 (gate and gated features)
 
 ```python
 class DynamicGate(torch.nn.Module):
@@ -1059,7 +1062,7 @@ class DynamicGate(torch.nn.Module):
 - Quantum score output follows C3 exactly; record `shots`, `seed`, `analytic: bool`, `n_trainable_params` (expected 32 once DR-31 is approved) in score metadata.
 - Tests: output shapes, g ∈ (0,2), g=1 when γ=δ=0, masked zeros, gradient check of the extra ∂ρ term only if ρ is not detached (DR-53), CPU/GPU equality within tolerance.
 
-### 30.5 Contract C5 — Phase 5 (integration and final outputs)
+### 30.5 Contract C5 — Phase 4 (integration and final outputs)
 
 `ViewTensors` **[DD]**: `X (N,6,4) float32`, `mask (N,6) bool`, `Q (N,6,4) float32`, `rho (N,6) float32`, `t (N,2) float32`, `u (N,D_u) float32`, `y (N,) int8`, `p (N,) float32`, `tree_id (N,)`, `street_block_id (N,)`, `ward_id (N,)`.
 Model input per view = `concat(z, mask, t_x, t_y)` → `(N,6,7)`; Conv1D on `(N,7,6)`. Exact shapes finalised in `docs/model_spec.md`.
@@ -1078,9 +1081,9 @@ Markers: `synthetic`, `real_data`, `slow`, `gpu`, `quantum`. **Real-data tests s
 |---|---|---|---|---|
 | 1 | schema, validators, loaders, splits (determinism, block-disjoint, p_i), config/seed/device, synthetic generator | fixtures → loaders → splits | `01_validate_dataset` on fixtures | same seed ⇒ identical splits and manifest |
 | 2 | masks shape/binary, a/s ratios in [0,1], lean fit (simulated pinhole), rank-deficient (opposite views) rejection, τ calibration flag, q ranges, mask rules | P1 loader → feature tables on fixtures | feature validators | deterministic features for fixed weights |
-| 3 | Mahalanobis/AE/unentangled correctness on controlled inputs, percentile bounds, leakage guard, audit | P2 features → detectors → scores | audit table over four cues | seeds |
-| 4 | circuit dimensions, parameter count (8×4=32), loss, encoding fixed (no trainable encoder), rotations distinct, equivalence closed-form ↔ circuit, shot estimator variance, gate shapes | P3 interface ↔ QAE; gate → tensors | analytic vs 1k/5k/10k shot comparison | seeds + shots |
-| 5 | model shapes, circular padding, masked attention sums to 1, loss weights, calibration, metrics vs hand-computed examples, bootstrap pairing | all-phase synthetic end-to-end (`12_run_pipeline_synthetic`) | leakage-audit tests across CV | fixed seeds ⇒ identical predictions on CPU |
+| 3 (classical) | Mahalanobis/AE/unentangled correctness on controlled inputs, percentile bounds, leakage guard, audit | P2 features → detectors → scores | audit table over four cues | seeds |
+| 3 (quantum + gate) | circuit dimensions, parameter count (8×4=32), loss, encoding fixed (no trainable encoder), rotations distinct, equivalence closed-form ↔ circuit, shot estimator variance, gate shapes | P3 interface ↔ QAE; gate → tensors | analytic vs 1k/5k/10k shot comparison | seeds + shots |
+| 4 | model shapes, circular padding, masked attention sums to 1, loss weights, calibration, metrics vs hand-computed examples, bootstrap pairing | all-phase synthetic end-to-end (`12_run_pipeline_synthetic`) | leakage-audit tests across CV | fixed seeds ⇒ identical predictions on CPU |
 
 "End-to-end on synthetic data" demonstrates executability only. "Executed on real images", "validated against tomography labels" and "evaluated on held-out street blocks" are separate evidence levels (§0.1).
 
@@ -1094,9 +1097,8 @@ Markers: `synthetic`, `real_data`, `slow`, `gpu`, `quantum`. **Real-data tests s
 | `develop` | Shared integration branch |
 | `phase-1/dataset-pipeline` | Person 1 |
 | `phase-2/feature-extraction` | Person 2 |
-| `phase-3/classical-anomaly` | Person 3 |
-| `phase-4/quantum-gating` | Person 4 |
-| `phase-5/multiview-evaluation` | Person 5 |
+| `phase-3/anomaly-gating` | Persons 3 and 4 (Phase 3; replaces `phase-3/classical-anomaly` and `phase-4/quantum-gating`, CR-2) |
+| `phase-4/multiview-evaluation` | Person 5 (Phase 4; replaces `phase-5/multiview-evaluation`, CR-2) |
 
 ### 32.2 Flow
 
@@ -1146,6 +1148,7 @@ python scripts/08_evaluate.py             --config configs/evaluation.yaml
 python scripts/09_robustness.py           --config configs/evaluation.yaml
 python scripts/10_inspection_ranking.py   --config configs/evaluation.yaml
 python scripts/12_run_pipeline_synthetic.py                                     # smoke test only
+python scripts/13_download_dataset.py     --config configs/paths.yaml           # Phase 4 first step: fetch real data (DR-72), then rerun 01-03
 ```
 
 The README lists the same commands with live status. Each script is marked PLANNED/IMPLEMENTED there; this document does not claim any exists.
@@ -1161,7 +1164,7 @@ The README lists the same commands with live status. Each script is marked PLANN
 
 ## 36. Technical Decision Register
 
-**Source:** `FM` = finalized methodology (PDF); `APD` = approved project decision (2026-12-06); `PEND` = pending decision. **Status:** `LOCKED` (FM), `APPROVED` (APD), `OPEN`, `BLOCKED`. **Resolve by** gives the point in the sequence when it must be settled. "Lead" = project lead. Approval column states who must approve before it can be treated as settled.
+**Source:** `FM` = finalized methodology (PDF); `APD` = approved project decision (2026-12-06); `PEND` = pending decision. **Status:** `LOCKED` (FM), `APPROVED` (APD), `OPEN`, `BLOCKED`. **Resolve by** gives the point in the sequence when it must be settled. "Lead" = project lead. Approval column states who must approve before it can be treated as settled. **P1…P5 in this register denote Persons 1…5, not phases.** Since CR-2, Persons 3 and 4 work in Phase 3 and Person 5 in Phase 4, so e.g. "P4 handoff" means the Phase 3 handoff and "P5 start" means the Phase 4 start.
 
 ### 36.1 Locked methodology (FM)
 
@@ -1200,29 +1203,29 @@ The README lists the same commands with live status. Each script is marked PLANN
 | DR-26 | B0 scope | in scope, conditional on genuine existing ratings; no invented ratings | APD | P5 | Lead (done) | baselines | APPROVED |
 | DR-27 | Scope classes | core / optional (uncertainty gate, ADBench, VGGT, radar, other quantum, hardware) / exploratory (failure) | APD | Lead | — | all | APPROVED |
 | DR-28 | Unlabelled trees | excluded from supervised training and sound-view anomaly fitting | APD | P1/P3 | Lead (done) | data, anomaly | APPROVED |
-| DR-29 | Branch model | `main`, `develop`, five phase branches; lead reviews; no auto-merge | APD | Lead | — | workflow | APPROVED |
+| DR-29 | Branch model | `main`, `develop`, one branch per phase (four since CR-2: `phase-1/dataset-pipeline`, `phase-2/feature-extraction`, `phase-3/anomaly-gating`, `phase-4/multiview-evaluation`); lead reviews; no auto-merge | APD (amended by CR-2) | Lead | — | workflow | APPROVED |
 | DR-30 | Prototype status | prototype recorded REPORTED, UNVERIFIED — SOURCE CODE NOT AVAILABLE FOR INSPECTION; 11 tests reported not verified | APD | Lead | — | status | APPROVED |
 
 ### 36.3 Pending decisions (PEND)
 
 | ID | Question | Current decision / proposal | Resp. | Approval | Impacted | Status | Resolve by |
 |---|---|---|---|---|---|---|---|
-| DR-31 | **Exact QAE circuit gate layout** (axes, CNOT connectivity, gate order, measurement) | none — must not be invented | P4 | Lead | quantum, gating, M4 | **BLOCKED BY DESIGN APPROVAL** | before any circuit code is final (Phase 4 start) |
+| DR-31 | **Exact QAE circuit gate layout** (axes, CNOT connectivity, gate order, measurement) | none — must not be invented | P4 | Lead | quantum, gating, M4 | **BLOCKED BY DESIGN APPROVAL** | before any circuit code is final (Phase 3, P3-T10) |
 | DR-32 | Thermal camera model; radiometric vs JPEG; calibration; τ units | PENDING REAL-DATA CONFIRMATION; schema reserves fields; never claim calibrated temperature for JPEG | P1 record, P2 decide | Lead | data, features | OPEN | P1 record; P2 before τ code |
-| DR-33 | T_ref definition; AM/PM frame registration | undefined in PDF; field protocol needed | P2 + Lead | Lead | features | OPEN | before P2 τ work / field capture |
+| DR-33 | T_ref definition; AM/PM frame registration | **Proposal implemented (Phase 2):** T_ref = median of frame outside dilated trunk mask; RGB→thermal mask by nearest resize assuming co-aligned FOV; optional phase-correlation AM/PM shift (max 4 px). Field protocol still needed (`docs/thermal_calibration.md`) | P2 + Lead | Lead | features | OPEN — proposal awaiting approval | before field capture |
 | DR-34 | Tomography device, output format, label schema | PENDING; §11.3 provisional | Lead supplies; P1 records | Lead | data | OPEN | before real-data P1 sign-off |
 | DR-35 | Street-block and ward definitions | PENDING; columns required non-null for supervised use | Lead; P1 | Lead | splits | OPEN | before real-data splits |
 | DR-36 | Dataset schema v0.1 → v1.0 | provisional versioned schema | P1 | Lead | all | OPEN | v1.0 at real-data confirmation |
 | DR-37 | Repeated sessions handling | `is_primary_session` flag; pilot repeats for repeatability only | P1 | Lead | data, features | OPEN | P1 |
 | DR-38 | Artefact formats | CSV metadata; Parquet features; JSON splits/manifests | P1/P2 | Lead | data, features | OPEN | P1/P2 handoffs |
-| DR-39 | **B0 rating source** | PLANNED — BLOCKED BY CONFIRMATION OF AN EXISTING VISUAL INSPECTION RATING DATA SOURCE | Lead (source), P5 (interface) | Lead | baselines | **BLOCKED** | before Phase 5 B0 evaluation |
+| DR-39 | **B0 rating source** | PLANNED — BLOCKED BY CONFIRMATION OF AN EXISTING VISUAL INSPECTION RATING DATA SOURCE | Lead (source), P5 (interface) | Lead | baselines | **BLOCKED** | before Phase 4 B0 evaluation |
 | DR-40 | B3 backbone, fine-tune vs frozen, per-tree aggregation of view crops | none yet; document weights/preprocessing/crop interface | P5 | Lead | baselines | OPEN | P5 start |
-| DR-41 | Segmentation model(s)/weights | SAM / Mask2Former candidates | P2 | Lead | features | OPEN | P2 start |
-| DR-42 | Ground-plane correction for s_v | undefined | P2 | Lead | features | OPEN | P2 |
-| DR-43 | λ_v formula, units, q definition/direction, lean conditioning thresholds | proposal: λ_v = arctan(−t̂_x sinθ_v + t̂_y cosθ_v) in degrees signed; q ∈ [0,1], 1 = best | P2 | P3/P4/P5 consumers + Lead | features, gating | OPEN | P2 handoff |
-| DR-44 | Mask / cue-validity / NaN conventions | proposal in §30.2 | P2 | P3/P4/P5 | all downstream | OPEN | P2 handoff |
-| DR-45 | Manual reference annotations for segmentation/lean validation | size and format undefined | P2 + Lead | Lead | features | OPEN | P2 |
-| DR-46 | Trunk bbox/crop export for B3 | proposal in §30.2 | P2/P5 | Lead | features, baselines | OPEN | P2 handoff |
+| DR-41 | Segmentation model(s)/weights | SAM / Mask2Former candidates — **not implemented**; Phase 2 ships `color_threshold` (synthetic-only placeholder) and `manual` backends (`docs/segmentation_model_card.md`) | P2 | Lead | features | OPEN | before real-image extraction |
+| DR-42 | Ground-plane correction for s_v | **Proposal implemented (Phase 2):** level pinhole; scale f = trunk width px × D / DBH; front-half ground annulus R ≤ ρ ≤ 1 m; pixel weights ∝ Z³; image-ellipse fallback flagged when DBH/distance missing (`docs/feature_spec.md` §6) | P2 | Lead | features | OPEN — proposal awaiting approval | before real-data analysis |
+| DR-43 | λ_v formula, units, q definition/direction, lean conditioning thresholds | **Proposal implemented (Phase 2):** λ_v = arctan(−t̂_x sinθ_v + t̂_y cosθ_v), degrees signed; q ∈ [0,1], 1 = best, formulas in `docs/feature_spec.md` §7; lean valid iff ≥ 2 usable views and cond(AᵀA) ≤ 50 | P2 | Phase 3/4 consumers + Lead | features, gating | OPEN — proposal awaiting approval | Phase 3 start |
+| DR-44 | Mask / cue-validity / NaN conventions | **Proposal implemented (Phase 2):** mask = primary row ∧ available ∧ RGB readable ∧ trunk ≥ min area; mask False ⇒ cues/bbox NaN, q = 0; NaN cue ⇒ q = 0 (`docs/feature_spec.md` §4) | P2 | Phase 3/4 consumers | all downstream | OPEN — proposal awaiting approval | Phase 3 start |
+| DR-45 | Manual reference annotations for segmentation/lean validation | **Layout proposal implemented:** `annotations/masks/<tree_id>/<view_id>_{trunk,cue,sealed}.png`; number of annotated views still undefined; manual lean references not yet specified | P2 + Lead | Lead | features | OPEN | before pilot analysis |
+| DR-46 | Trunk bbox/crop export for B3 | **Implemented (Phase 2):** `trunk_bbox_x0,y0,x1,y1` half-open pixels of the loaded RGB frame; crops not exported (B3 can crop from RGB) | P2/P5 | Lead | features, baselines | OPEN — awaiting Phase 4 confirmation | Phase 4 start |
 | DR-47 | Definition of "sound" for fitting | proposal: `y_t = 0` at the active threshold, quality not ambiguous; behaviour under 20 %/40 % sensitivity runs to be stated | P3 | **Lead** | anomaly | OPEN | before P3 coding |
 | DR-48 | Held-back sound-view scheme (fraction, grouping) | undefined; must be disjoint from fitting views | P3 | Lead | anomaly | OPEN | P3 |
 | DR-49 | Classical AE details | activation, loss, optimiser, epochs; param count (reported 22) | P3 | Lead | anomaly | OPEN | P3 |
@@ -1241,13 +1244,14 @@ The README lists the same commands with live status. Each script is marked PLANN
 | DR-62 | Metric formalisation (weighted recall/precision, pooled vs per-fold) | proposal in §8.4 | P5 | Lead | evaluation | OPEN | P5 |
 | DR-63 | Bootstrap settings; Holm family; H1 direction; seed aggregation | PDF requires predefinition | Lead | Lead | evaluation | OPEN | **before any outer-fold results are viewed** |
 | DR-64 | Inspection budget *b* | default 10 %; fix after pilot prevalence | Lead | Lead | evaluation | OPEN | after pilot |
-| DR-65 | τ noise tolerance | set in advance | Lead + P2 | Lead | features | OPEN | before pilot analysis |
+| DR-65 | τ noise tolerance | set in advance; `scripts/11_pilot_repeatability.py --tau-tolerance` reports `undecided_tolerance_not_set` until a value is given | Lead + P2 | Lead | features | OPEN | before pilot analysis |
 | DR-66 | Missing-view robustness protocol | undefined | P5 | Lead | robustness | OPEN | P5 |
 | DR-67 | Failure follow-up schema and censoring | §11.4 provisional | P5 + Lead | Lead | exploratory | OPEN | P5 |
 | DR-68 | GitHub repo name/URL, reviewers | placeholders `<REPO_NAME>`, `<GITHUB_URL_PENDING>` | Lead | — | docs | OPEN | Phase 0 |
 | DR-69 | Prototype reconciliation | if code supplied: inspect, re-run tests, then reclassify | Lead; phase owners | Lead | all | OPEN | Phase 0 |
 | DR-70 | Split construction details | positive balancing across blocks, inner-fold count | P1 | Lead | data | OPEN | P1 |
 | DR-71 | Pilot execution (30–50 trees, ≥ 2 days) | repeatability of τ, segmentation, tomography | Lead | Lead | features, data | OPEN | before real-data analysis |
+| DR-72 | Real dataset source, access and download method (Drive folder link, sharing permissions, rclone / Drive API / manual download, dataset versioning) | none yet; `docs/drive_setup.md` covers manual Drive-for-Desktop access; `scripts/13_download_dataset.py` PLANNED for P4-T01 | Lead (source), P5 (script) | Lead | data, all real-data runs | OPEN | Phase 4 start (P4-T01) |
 
 ---
 
@@ -1291,13 +1295,13 @@ AFTER IMPLEMENTING:
 
 **Phase 1 (Person 1).** *Assigned phase: PHASE 1, branch `phase-1/dataset-pipeline`. Previous phase: Phase 0 (project lead). Verify the repository state and whether real data descriptions exist. Implement tasks P1-T01…P1-T10 of MASTER_PROJECT.md §27.2, honouring Contract C1 and DR-32…38, 70. Real-data details are PENDING REAL-DATA CONFIRMATION: build a provisional versioned schema with nullable fields and synthetic fixtures; do not fabricate data. Do not implement segmentation.*
 
-**Phase 2 (Person 2).** *Assigned phase: PHASE 2, branch `phase-2/feature-extraction`. Previous phase: Phase 1. Verify by running Phase 1 tests and loading fixtures through `TreeDataset`. Implement P2-T01…P2-T11, Contract C2, DR-32/33/41–46. Do not claim segmentation identifies decay; do not claim JPEG thermal is calibrated; use the common lean vector (one fit per tree, Eq. A).*
+**Phase 2 (Person 2).** *(Implemented 2026-12-11 — see `docs/handoffs/phase_2_handoff.md`.) Assigned phase: PHASE 2, branch `phase-2/feature-extraction`. Previous phase: Phase 1. Verify by running Phase 1 tests and loading fixtures through `TreeDataset`. Implement P2-T01…P2-T11, Contract C2, DR-32/33/41–46. Do not claim segmentation identifies decay; do not claim JPEG thermal is calibrated; use the common lean vector (one fit per tree, Eq. A).*
 
-**Phase 3 (Person 3).** *Assigned phase: PHASE 3, branch `phase-3/classical-anomaly`. Previous phase: Phase 2. Verify the feature schema/loader and run Phase 2 tests. Implement P3-T01…P3-T09, Contract C3, DR-47…51, 54, 57. Agree the anomaly interface with Person 4 before coding. You own the closed-form unentangled score; Person 4 owns the circuit. Enforce leakage prevention in code.*
+**Phase 3 — classical track (Person 3).** *Assigned phase: PHASE 3 (classical track), branch `phase-3/anomaly-gating`. Previous phase: Phase 2. Verify the feature schema/loader by running Phase 2 tests and loading `features_*.parquet` (or `scripts/03_extract_features.py` output on synthetic scenes). Implement P3-T01, P3-T03…P3-T08, P3-T13, P3-T16, P3-T17 (classical parts), Contract C3, DR-47…51, 54, 57. Agree the anomaly interface (P3-T01) in writing with Person 4 before coding. You own the closed-form unentangled score; Person 4 owns the circuit. Enforce leakage prevention in code.*
 
-**Phase 4 (Person 4).** *Assigned phase: PHASE 4, branch `phase-4/quantum-gating`. Previous phase: Phase 3. Verify `AnomalyDetector`, `PercentileScorer`, audit and closed-form unentangled. Implement P4-T01…P4-T09, Contract C4, DR-19, 31, 52–56. FIRST produce `docs/design/qae_circuit_spec.md` and obtain approval; until then the circuit is BLOCKED BY DESIGN APPROVAL — do not implement an arbitrary topology. Preserve fixed encoding and the four rotations.*
+**Phase 3 — quantum and gating track (Person 4).** *Assigned phase: PHASE 3 (quantum and gating track), branch `phase-3/anomaly-gating`. Previous phase: Phase 2; work alongside Person 3 on the same branch. Implement P3-T01 (jointly), P3-T02, P3-T09…P3-T15, P3-T17 (quantum/gate parts), Contract C4, DR-19, 31, 52–56. FIRST produce `docs/design/qae_circuit_spec.md` and obtain approval; until then the circuit is BLOCKED BY DESIGN APPROVAL — do not implement an arbitrary topology. Preserve fixed encoding and the four rotations. Build the gate on Person 3's merged `PercentileScorer`.*
 
-**Phase 5 (Person 5).** *Assigned phase: PHASE 5, branch `phase-5/multiview-evaluation`. Previous phase: Phase 4. Verify all four earlier phases by running their tests and inspecting handoff notes. Implement P5-T01…P5-T11, Contract C5, DR-23, 39, 40, 58–64, 66, 67. B0 is blocked pending a genuine rating source (DR-39); B3 stays PLANNED until implemented. Keep every outer-fold evaluation protocol-compliant and stamp synthetic results.*
+**Phase 4 (Person 5).** *Assigned phase: PHASE 4, branch `phase-4/multiview-evaluation`. Previous phase: Phase 3. Verify all three earlier phases by running their tests and inspecting handoff notes. Start with P4-T01 (download, validate and featurise the real dataset; DR-72), then implement P4-T02…P4-T12, Contract C5, DR-23, 39, 40, 58–64, 66, 67, 72. B0 is blocked pending a genuine rating source (DR-39); B3 stays PLANNED until implemented; M4 waits for DR-31 if the circuit is still blocked. Keep every outer-fold evaluation protocol-compliant and stamp synthetic results.*
 
 ## Appendix C — Prototype reconciliation (DR-69)
 

@@ -34,16 +34,16 @@ Details and equations: [`MASTER_PROJECT.md`](MASTER_PROJECT.md) §7–§8.
 ```mermaid
 flowchart LR
     D["Phase 1: dataset + splits"] --> F["Phase 2: features"]
-    F --> C["Phase 3: classical anomaly + B1/B2"]
-    C --> Q["Phase 4: quantum anomaly + gate"]
-    Q --> M["Phase 5: multi-view model + evaluation"]
-    F -. "feature tables" .-> Q
-    F -. "trunk crops" .-> M
+    F --> A["Phase 3: anomaly detection (classical + quantum), gate, B1/B2"]
+    A --> M["Phase 4: multi-view model + evaluation"]
+    F -. "trunk boxes for B3" .-> M
 ```
+
+The plan has **four phases** since CR-2 (2026-12-11, `docs/decisions/CR-2-four-phase-restructure.md`). The former Phases 3 (classical anomaly) and 4 (quantum + gating) are now the two tracks of Phase 3, and the former Phase 5 is now Phase 4.
 
 ## 4. Technology stack
 
-Python 3.11 · numpy / pandas / pyarrow / scipy · scikit-learn · PyTorch (CPU default, optional CUDA) · OpenCV / Pillow · segmentation model (SAM and/or Mask2Former, selection pending) · **PennyLane** (`default.qubit`) · matplotlib · pytest, ruff, black · Git/GitHub · Google Drive (data) · Google Antigravity (agent IDE). Pinned versions will live in `requirements*.txt` (**PLANNED**).
+Python 3.11 · numpy / pandas / pyarrow / scipy · scikit-learn · PyTorch (CPU default, optional CUDA) · OpenCV / Pillow · segmentation model (SAM and/or Mask2Former, selection pending) · **PennyLane** (`default.qubit`) · matplotlib · pytest, ruff, black · Git/GitHub · Google Drive (data) · Google Antigravity (agent IDE). Versions are pinned in `requirements*.txt` (IMPLEMENTED, Phase 1). Phase 2 needs no new dependencies.
 
 ## 5. Repository structure (planned — see MASTER §25 for the full tree)
 
@@ -63,6 +63,8 @@ Python 3.11 · numpy / pandas / pyarrow / scipy · scikit-learn · PyTorch (CPU 
 
 ## 6. Dataset acquisition (Google Drive)
 
+> Downloading the real dataset is the **first task of Phase 4** (P4-T01: `scripts/13_download_dataset.py`, PLANNED; source/method DR-72). Until then, the manual steps below apply.
+>
 > Real dataset availability is **PENDING REAL-DATA CONFIRMATION** (camera model, radiometric vs JPEG thermal, tomography format, ward/block definitions are unconfirmed). Until real data exist, develop and test with the synthetic fixtures (**PLANNED** from Phase 1).
 
 1. Ask the project lead for access to the shared Drive folder: `<DRIVE_LINK_PENDING>`.
@@ -131,35 +133,46 @@ python scripts/01_validate_dataset.py --config configs/paths.yaml
 python scripts/02_make_splits.py --seed 12345       # street-block 5-fold, leave-one-ward-out
 ```
 
-## 11. Run feature extraction (PLANNED, Phase 2)
+## 11. Run feature extraction (IMPLEMENTED, Phase 2 — verified on synthetic data only)
 
 ```powershell
-python scripts/03_extract_features.py --config configs/features.yaml
-python scripts/11_pilot_repeatability.py            # τ test-retest, segmentation overlap
+python scripts/03_extract_features.py --config configs/features.yaml            # add --save-qc --save-masks for QC images
+python scripts/11_pilot_repeatability.py --config configs/features.yaml         # τ test-retest + segmentation overlap
+#   add --tau-tolerance <value> ONLY with a tolerance fixed in advance (DR-65)
 ```
 
-Output: `processed/features_views.parquet`, `features_trees.parquet`. Downstream models do **not** re-run segmentation.
+Output in `<DATA_ROOT>/processed/`: `features_views.parquet`, `features_trees.parquet` and `feature_manifest.json` (Contract C2; columns in [`docs/feature_spec.md`](docs/feature_spec.md)). QC images go to `<DATA_ROOT>/interim/`. Downstream phases load the tables with `treescreen.features.store.load_feature_tables` and **do not** re-run segmentation. Exit codes: 0 ok · 1 invalid/empty dataset or feature validation failed · 2 configuration error.
 
-## 12. Run classical anomaly detection (PLANNED, Phase 3)
+Try it on synthetic scenes (no real data needed):
+
+```powershell
+python -c "from treescreen.features.synthetic_scenes import generate_synthetic_scene_dataset as g; g(r'C:\temp\scenes')"
+$env:TREESCREEN_DATA_ROOT = "C:\temp\scenes"
+python scripts/03_extract_features.py --config configs/features.yaml --save-qc
+```
+
+> ⚠️ The default `color_threshold` segmentation backend is a **synthetic-data placeholder** and will not work on real photographs. A learned backend (SAM / Mask2Former) is still to be chosen (DR-41, [`docs/segmentation_model_card.md`](docs/segmentation_model_card.md)). τ is in **relative raw units** unless radiometric calibration is confirmed ([`docs/thermal_calibration.md`](docs/thermal_calibration.md)).
+
+## 12. Run classical anomaly detection (PLANNED, Phase 3 — classical track)
 
 ```powershell
 python scripts/04_run_classical_anomaly.py --config configs/anomaly.yaml
-python scripts/06_run_baselines.py --config configs/evaluation.yaml    # B1, B2 (B3/B0 added in Phase 5)
+python scripts/06_run_baselines.py --config configs/evaluation.yaml    # B1, B2 (B3/B0 added in Phase 4)
 ```
 
 These scripts produce per-fold diagnostics and the sensitivity audit. In the real pipeline, detectors are re-fitted **inside every training fold** to prevent leakage.
 
-## 13. Run quantum anomaly detection (PLANNED, Phase 4)
+## 13. Run quantum anomaly detection (PLANNED, Phase 3 — quantum and gating track)
 
 ```powershell
 python scripts/05_run_quantum_anomaly.py --config configs/quantum.yaml
 ```
 
 - Simulator: PennyLane `default.qubit`; training analytic (`shots=None`); finite-shot evaluation 10,000 (primary), 1,000 / 5,000 (sensitivity). Seeds configurable.
-- **Blocked until the QAE circuit specification (`docs/design/qae_circuit_spec.md`) is written by Person 4 and approved by the project lead (DR-31).**
+- **Blocked until the QAE circuit specification (`docs/design/qae_circuit_spec.md`) is written by Person 4 and approved by the project lead (DR-31).** The rest of Phase 3 (classical detectors, unentangled circuit, gate) does not wait for this.
 - Results are simulator results, **not** quantum-hardware results.
 
-## 14. Train the multi-view model (PLANNED, Phase 5)
+## 14. Train the multi-view model (PLANNED, Phase 4)
 
 ```powershell
 python scripts/07_train_multiview.py --config configs/model.yaml
@@ -167,7 +180,7 @@ python scripts/07_train_multiview.py --config configs/model.yaml
 
 Hyperparameters are tunable in `configs/model.yaml`; selection occurs in inner folds only, with equal search budgets for all models.
 
-## 15. Run evaluation (PLANNED, Phase 5)
+## 15. Run evaluation (PLANNED, Phase 4)
 
 ```powershell
 python scripts/08_evaluate.py   --config configs/evaluation.yaml
@@ -178,13 +191,15 @@ python scripts/12_run_pipeline_synthetic.py      # smoke test on synthetic data 
 
 B0 (existing visual inspection rating) is **blocked pending a genuine rating source (DR-39)**; B3 (pretrained image network) is planned. Neither is silently dropped.
 
-## 16. Run tests (Phase 1 synthetic + real_data skip IMPLEMENTED)
+## 16. Run tests (Phases 1–2 IMPLEMENTED)
 
 ```powershell
-pytest -m "not real_data and not slow"          # IMPLEMENTED (Phase 1): fast synthetic tests
-pytest -m real_data                              # IMPLEMENTED (Phase 1): skips when real data absent (skipped ≠ passed)
-pytest -m quantum                                # PLANNED (Phase 4): PennyLane tests
-pytest --cov=treescreen                          # IMPLEMENTED (Phase 1)
+pytest -m "not real_data and not slow"          # IMPLEMENTED: 119 synthetic tests (Phase 1 + Phase 2), ~25 s
+pytest -m real_data                              # IMPLEMENTED: skips when real data absent (skipped ≠ passed)
+pytest tests/features                            # IMPLEMENTED: Phase 2 unit tests only
+pytest -m quantum                                # PLANNED (Phase 3): PennyLane tests
+pytest --cov=treescreen                          # IMPLEMENTED
+ruff check src tests scripts; black --check src tests scripts
 ```
 
 Synthetic-data tests show that code runs, **not** that models work on real trees.
@@ -195,7 +210,7 @@ Synthetic-data tests show that code runs, **not** that models work on real trees
 |---|---|
 | `main` | stable, reviewed milestones only |
 | `develop` | shared integration branch |
-| `phase-1/dataset-pipeline` … `phase-5/multiview-evaluation` | one per team member |
+| `phase-1/dataset-pipeline`, `phase-2/feature-extraction`, `phase-3/anomaly-gating`, `phase-4/multiview-evaluation` | one per phase (Phase 3 is shared by Persons 3 and 4) |
 
 ```powershell
 git fetch origin
@@ -211,15 +226,14 @@ git push -u origin phase-N/<name>         # then open a Pull Request into develo
 
 The project lead reviews every PR and resolves conflicts; automatic merges are not assumed safe. **AI agents must not commit, push or merge without your explicit approval.**
 
-## 18. Five-phase contribution guide
+## 18. Four-phase contribution guide
 
 | Phase | Owner | Branch | Summary | Hand-off to next |
 |---|---|---|---|---|
 | 1 | Person 1 | `phase-1/dataset-pipeline` | schemas, loaders, validation, splits, fixtures | loader + splits |
 | 2 | Person 2 | `phase-2/feature-extraction` | segmentation, descriptors, lean, τ, quality | feature tables |
-| 3 | Person 3 | `phase-3/classical-anomaly` | Mahalanobis, AE, unentangled, percentile, audit, B1/B2 | anomaly interface |
-| 4 | Person 4 | `phase-4/quantum-gating` | QAE, unentangled circuit, dynamic gate | gated features |
-| 5 | Person 5 | `phase-5/multiview-evaluation` | model, nested CV, calibration, evaluation, B0/B3, ranking | final results |
+| 3 | Person 3 (classical track) + Person 4 (quantum and gating track) | `phase-3/anomaly-gating` | interface; Mahalanobis, AE, unentangled (closed form + circuit), percentile, audit; QAE (after DR-31 approval); dynamic gate; B1/B2 | anomaly scores + gated features |
+| 4 | Person 5 | `phase-4/multiview-evaluation` | **real dataset download + validation + real features (first)**, model, nested CV, calibration, evaluation, B0/B3, ranking | final results |
 
 **Starting a phase (using Google Antigravity):**
 1. Pull the merged `develop` branch and create/check out your phase branch.
@@ -235,22 +249,22 @@ Full list in MASTER §36. Critical ones: **DR-31** exact QAE circuit (blocked by
 
 ## 20. Current implementation status
 
-*(Last updated 2026-12-07 — see [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md) for the authoritative, detailed tracker. Note: reference PDF filename difference — `Urban_Tree_Screening_Paper_Updated.pdf` vs MASTER's `Urban_Tree_Decay_Screening_Literature_Review_and_Algorithm.pdf` — is recorded in `IMPLEMENTATION_STATUS.md` §5.6 for the project lead.)*
+*(Last updated 2026-12-11 — see [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md) for the authoritative, detailed tracker. The reference PDF filename difference is recorded there as KI-12.)*
 
 | Phase | Status |
 |---|---|
-| 1 Dataset | TESTED (`SYNTHETIC-VERIFIED`; real dataset acquisition & validation PENDING; Lead review/merge pending) |
-| 2 Features | NOT STARTED |
-| 3 Classical anomaly | NOT STARTED |
-| 4 Quantum + gating | NOT STARTED (circuit **BLOCKED BY DESIGN APPROVAL**) |
-| 5 Model + evaluation | NOT STARTED (B0 **BLOCKED** on rating source) |
+| 1 Dataset | TESTED (`SYNTHETIC-VERIFIED`; merged to `main`; real dataset acquisition & validation PENDING) |
+| 2 Features | **TESTED (`SYNTHETIC-VERIFIED`)** — real images and learned segmentation PENDING; lead review pending |
+| 3 Anomaly detection (classical + quantum), gate, B1/B2 | NOT STARTED (QAE circuit **BLOCKED BY DESIGN APPROVAL**, DR-31) |
+| 4 Model + evaluation | NOT STARTED (B0 **BLOCKED** on rating source) |
 
 | Command / script | Status |
 |---|---|
 | `scripts/00_check_env.py`, `01_validate_dataset.py`, `02_make_splits.py` | **IMPLEMENTED (verified on synthetic data)** |
-| `scripts/03_extract_features.py` … `scripts/12_run_pipeline_synthetic.py` | **all PLANNED — none implemented** |
-| `requirements*.txt`, `configs/{paths,dataset}.yaml` | **IMPLEMENTED (pinned after Python 3.11.9 `.venv` install test)** |
-| `configs/{features,anomaly,quantum,gate,model,evaluation}.yaml` | PLANNED |
+| `scripts/03_extract_features.py`, `11_pilot_repeatability.py` | **IMPLEMENTED (verified on synthetic data)** |
+| `scripts/04_…10_`, `12_run_pipeline_synthetic.py`, `13_download_dataset.py` | PLANNED — not implemented |
+| `requirements*.txt`, `configs/{paths,dataset,features}.yaml` | **IMPLEMENTED** |
+| `configs/{anomaly,quantum,gate,model,evaluation}.yaml` | PLANNED |
 
 A first Python prototype of the algorithms is **reported** to exist with 11 passing tests on made-up data, but its source was not available for inspection: **REPORTED, UNVERIFIED.** No real-data experiment has been run, and no scientific result exists yet.
 
