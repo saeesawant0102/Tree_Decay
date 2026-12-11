@@ -50,7 +50,7 @@ flowchart LR
     F -. "trunk boxes for B3" .-> M
 ```
 
-Phases 1–3 are built and tested on synthetic data. Real data first enters at the start of Phase 4 (P4-T01). Every result is labelled `synthetic` or `real`, and the system only prioritises trees for inspection; it never certifies a tree as safe.
+Phases 1–2 and the available Phase 3 components have synthetic tests; Phase 3 remains partial because the QAE is unspecified. Real data first enters at the start of Phase 4 (P4-T01). Outputs are labelled `synthetic` or `real`, and the system only prioritises trees for inspection; it never certifies a tree as safe.
 
 The plan has **four phases** since CR-2 (2026-12-11, `docs/decisions/CR-2-four-phase-restructure.md`). The former Phases 3 (classical anomaly) and 4 (quantum + gating) are now the two tracks of Phase 3, and the former Phase 5 is now Phase 4.
 
@@ -132,6 +132,7 @@ macOS / Linux: `python3.11 -m venv .venv && source .venv/bin/activate`.
 ```powershell
 pip install -r requirements.txt          # CPU runtime (default; pinned)
 pip install -r requirements-dev.txt      # tests, lint (pinned)
+pip install --no-deps -e .               # make treescreen importable by CLI subprocesses
 # OPTIONAL GPU: see requirements-gpu.txt and install the CUDA build of PyTorch matching your driver,
 # then set  device: cuda  in configs/model.yaml. The pipeline falls back to CPU if CUDA is unavailable.
 python scripts/00_check_env.py           # IMPLEMENTED: verifies Python 3.11, imports, device, PennyLane
@@ -166,14 +167,14 @@ python scripts/03_extract_features.py --config configs/features.yaml --save-qc
 
 > ⚠️ The default `color_threshold` segmentation backend is a **synthetic-data placeholder** and will not work on real photographs. A learned backend (SAM / Mask2Former) is still to be chosen (DR-41, [`docs/segmentation_model_card.md`](docs/segmentation_model_card.md)). τ is in **relative raw units** unless radiometric calibration is confirmed ([`docs/thermal_calibration.md`](docs/thermal_calibration.md)).
 
-## 12. Run classical anomaly detection (PLANNED, Phase 3 — classical track)
+## 12. Run classical anomaly detection (single-fold, synthetic-verified)
 
 ```powershell
-python scripts/04_run_classical_anomaly.py --config configs/anomaly.yaml
-python scripts/06_run_baselines.py --config configs/evaluation.yaml    # B1, B2 (B3/B0 added in Phase 4)
+python scripts/04_run_classical_anomaly.py --help
+python scripts/06_run_baselines.py --help
 ```
 
-These scripts produce per-fold diagnostics and the sensitivity audit. In the real pipeline, detectors are re-fitted **inside every training fold** to prevent leakage.
+The commands require explicit inputs, split and quality policy; see `docs/handoffs/phase_3_handoff.md` and `docs/baselines.md`. They produce per-fold diagnostics and do not perform nested CV. Refit detectors and all learned transforms **inside every training fold** to prevent leakage.
 
 ## 13. Run quantum anomaly detection (PLANNED, Phase 3 — quantum and gating track)
 
@@ -207,7 +208,7 @@ B0 (existing visual inspection rating) is **blocked pending a genuine rating sou
 ## 16. Run tests (Phases 1–2 IMPLEMENTED)
 
 ```powershell
-pytest -m "not real_data and not slow"          # IMPLEMENTED: 119 synthetic tests (Phase 1 + Phase 2), ~25 s
+pytest -m "not real_data and not slow"          # synthetic regression suite
 pytest -m real_data                              # IMPLEMENTED: skips when real data absent (skipped ≠ passed)
 pytest tests/features                            # IMPLEMENTED: Phase 2 unit tests only
 pytest -m quantum                                # PLANNED (Phase 3): PennyLane tests
@@ -268,14 +269,15 @@ Full list in MASTER §36. Critical ones: **DR-31** exact QAE circuit (blocked by
 |---|---|
 | 1 Dataset | TESTED (`SYNTHETIC-VERIFIED`; merged to `main`; real dataset acquisition & validation PENDING) |
 | 2 Features | **TESTED (`SYNTHETIC-VERIFIED`)** — real images and learned segmentation PENDING; lead review pending |
-| 3 Anomaly detection (classical + quantum), gate, B1/B2 | NOT STARTED (QAE circuit **BLOCKED BY DESIGN APPROVAL**, DR-31) |
+| 3 Anomaly detection, gate, B1/B2 | PARTIAL: classical single-fold runners and quantum/gate utilities synthetic-tested; QAE/M4 unavailable (DR-31). See phase 3 handoff. |
 | 4 Model + evaluation | NOT STARTED (B0 **BLOCKED** on rating source) |
 
 | Command / script | Status |
 |---|---|
 | `scripts/00_check_env.py`, `01_validate_dataset.py`, `02_make_splits.py` | **IMPLEMENTED (verified on synthetic data)** |
 | `scripts/03_extract_features.py`, `11_pilot_repeatability.py` | **IMPLEMENTED (verified on synthetic data)** |
-| `scripts/04_…10_`, `12_run_pipeline_synthetic.py`, `13_download_dataset.py` | PLANNED — not implemented |
+| `scripts/04_run_classical_anomaly.py`, `06_run_baselines.py` | IMPLEMENTED — single-fold, synthetic-tested; no nested CV |
+| `scripts/05`, `07`–`10`, `12_run_pipeline_synthetic.py`, `13_download_dataset.py` | PLANNED — not implemented |
 | `requirements*.txt`, `configs/{paths,dataset,features}.yaml` | **IMPLEMENTED** |
 | `configs/{anomaly,quantum,gate,model,evaluation}.yaml` | PLANNED |
 

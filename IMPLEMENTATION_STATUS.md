@@ -1,5 +1,11 @@
 # IMPLEMENTATION_STATUS.md — Implementation Tracker
 
+## Local Phase 3 work in progress — 2026-12-11
+
+On Tanish's instruction work proceeded without waiting for team approval. This work was based on `main` at `f90abe9` (Phase 2 merged via PR #2). The older Phase 2 pre-merge statements below are historical and have not been reconciled. `origin/develop` was at `2ef8908` at clone time; it was not updated by this work.
+
+Python 3.11.17 and the pinned dependencies were installed locally. The baseline passed **119 tests, 1 deselected**; a combined synthetic regression run passed **143 tests, 1 deselected**. Phase 3 is **PARTIAL / SYNTHETIC-TESTED**, not scientifically validated or fully complete. Available components include classical and B1/B2 single-fold runners, tomography quality filtering, spatial split checks, scores and audits, a dynamic gate and specified quantum utilities. See `docs/handoffs/phase_3_handoff.md`, `docs/anomaly_interface.md`, `docs/baselines.md` and `docs/quantum_gate_handoff.md` for interfaces and limitations. QAE/M4 is unavailable because the circuit topology is unspecified. Nested CV, model artifact persistence, real-data validation, calibration and the remaining Phase 4 work are outstanding. Synthetic checks are not scientific results.
+
 > **Document role:** *What has actually been built, tested and remains pending.* This is **not** a copy of the methodology (see [`MASTER_PROJECT.md`](MASTER_PROJECT.md)) and not a usage guide (see [`README.md`](README.md)).
 >
 > **Precedence rule:** If this document and the repository disagree, **the repository (actual code and observed test results) wins.** Correct this file; do not "fix" the repository to match it.
