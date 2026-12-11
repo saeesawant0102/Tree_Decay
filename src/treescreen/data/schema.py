@@ -203,10 +203,11 @@ def create_empty_data_root(root: Path | str) -> Path:
     with manifest_path.open("w", encoding="utf-8") as f:
         yaml.safe_dump(manifest, f, sort_keys=False)
 
-    empty_dataframe(TREES_SCHEMA).to_csv(data_root / "metadata" / "trees.csv", index=False)
-    empty_dataframe(VIEWS_SCHEMA).to_csv(data_root / "metadata" / "views.csv", index=False)
+    meta_dir = data_root / "metadata"
+    empty_dataframe(TREES_SCHEMA).to_csv(meta_dir / "trees.csv", index=False, lineterminator="\n")
+    empty_dataframe(VIEWS_SCHEMA).to_csv(meta_dir / "views.csv", index=False, lineterminator="\n")
     empty_dataframe(TOMOGRAPHY_SCHEMA).to_csv(
-        data_root / "metadata" / "tomography.csv", index=False
+        meta_dir / "tomography.csv", index=False, lineterminator="\n"
     )
 
     checksums_path = data_root / "metadata" / "checksums.sha256"

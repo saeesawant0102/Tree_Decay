@@ -263,9 +263,10 @@ def generate_synthetic_dataset(
     trees_csv = data_root / "metadata" / "trees.csv"
     views_csv = data_root / "metadata" / "views.csv"
     tomo_csv = data_root / "metadata" / "tomography.csv"
-    trees_df.to_csv(trees_csv, index=False)
-    views_df.to_csv(views_csv, index=False)
-    tomo_df.to_csv(tomo_csv, index=False)
+    # Always write LF line endings so checksums are identical on Windows, macOS and Linux.
+    trees_df.to_csv(trees_csv, index=False, lineterminator="\n")
+    views_df.to_csv(views_csv, index=False, lineterminator="\n")
+    tomo_df.to_csv(tomo_csv, index=False, lineterminator="\n")
     files_to_hash.extend([trees_csv, views_csv, tomo_csv])
 
     manifest: dict[str, Any] = {

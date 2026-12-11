@@ -1,0 +1,9 @@
+# Keep committed test fixtures byte-for-byte identical on every OS.
+# Their SHA-256 checksums (metadata/checksums.sha256) depend on exact bytes,
+# so Git must never convert line endings inside them.
+tests/fixtures/** -text
+*.png binary
+*.jpg binary
+*.tif binary
+*.tiff binary
+*.pdf binary
