@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -11,6 +13,13 @@ from treescreen.common.constants import ENV_DATA_ROOT
 from treescreen.data.schema import create_empty_data_root
 from treescreen.data.synthetic import generate_synthetic_dataset
 from treescreen.data.validate import validate_dataset
+
+
+@pytest.fixture()
+def tmp_path() -> Iterator[Path]:
+    """Provide a clean temporary directory avoiding pytest 9.2 WinError 5 CreateProcess lock."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
+        yield Path(tmpdir)
 
 
 @pytest.fixture()

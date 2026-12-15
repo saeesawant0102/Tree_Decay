@@ -56,7 +56,8 @@ def generate_cue_rotations(angles: np.ndarray | list[float] | list[list[float]])
 def cue_wire_mapping() -> tuple[tuple[str, ...], ...]:
     """Return the exact ``(4 rotations, 4 wires)`` cue-name mapping for inspection."""
     return tuple(
-        tuple(CUE_ORDER[(wire + k) % N_CUES] for wire in range(N_QUBITS)) for k in range(N_ROTATIONS)
+        tuple(CUE_ORDER[(wire + k) % N_CUES] for wire in range(N_QUBITS))
+        for k in range(N_ROTATIONS)
     )
 
 

@@ -20,9 +20,7 @@ pytestmark = pytest.mark.quantum
 
 def _make_fit_set(seed: int = 21) -> SoundViewSet:
     rng = np.random.default_rng(seed)
-    rows = [
-        [f"t{i}", f"t{i}_v{v}", True, *rng.normal(size=4)] for i in range(6) for v in range(4)
-    ]
+    rows = [[f"t{i}", f"t{i}_v{v}", True, *rng.normal(size=4)] for i in range(6) for v in range(4)]
     views = pd.DataFrame(
         rows, columns=["tree_id", "view_id", "mask", "cue_a", "cue_s", "cue_lambda", "cue_tau"]
     )
@@ -85,7 +83,9 @@ def test_optional_simulated_noise_hook_keeps_ideal_default():
     assert ideal["noise_applied"] is False
     assert ideal["is_hardware_noise"] is False
     assert ideal["device"] == "default.qubit"
-    np.testing.assert_allclose(ideal["distances"], closed.distance(fit_set.heldback_views), atol=1e-10)
+    np.testing.assert_allclose(
+        ideal["distances"], closed.distance(fit_set.heldback_views), atol=1e-10
+    )
 
     noisy = evaluate_control_with_optional_noise(
         phi,

@@ -106,7 +106,10 @@ def load_quantum_config(path: Path | str = "configs/quantum.yaml") -> QuantumCon
         n_layers=int(raw.get("n_layers", N_LAYERS)),
         n_params_per_rotation=int(raw.get("n_params_per_rotation", N_PARAMS_PER_ROTATION)),
         n_trainable_params=int(raw.get("n_trainable_params", TOTAL_TRAINABLE_PARAMS)),
-        trash_wires=(int(raw.get("trash_wires", [2, 3])[0]), int(raw.get("trash_wires", [2, 3])[1])),
+        trash_wires=(
+            int(raw.get("trash_wires", [2, 3])[0]),
+            int(raw.get("trash_wires", [2, 3])[1]),
+        ),
         dr31_approved=bool(raw.get("dr31_approved", False)),
         seed=int(raw.get("seed", 12345)),
         training=QuantumTrainingConfig(

@@ -1,4 +1,4 @@
-# Quantum Autoencoder (QAE) Circuit Design Specification — DR-31
+# Quantum Autoencoder (QAE) Circuit Design Specification â€” DR-31
 
 | Field | Value |
 |---|---|
@@ -6,7 +6,7 @@
 | Status | **BLOCKED BY DESIGN APPROVAL** |
 | Author | Person 4 (Quantum & Gating Track) |
 | Approver Required | Project Lead |
-| Methodology Source | `MASTER_PROJECT.md` §7 (DR-03, DR-04, DR-05), §8.2, §15, §30.3; PDF §V-E, §VI-C |
+| Methodology Source | `MASTER_PROJECT.md` Â§7 (DR-03, DR-04, DR-05), Â§8.2, Â§15, Â§30.3; PDF Â§V-E, Â§VI-C |
 | Target Implementation | `src/treescreen/quantum/circuit.py`, `src/treescreen/quantum/qae.py` (stubbed until approval) |
 
 > **Approval Gate (DR-31):** This document proposes the exact four-qubit Quantum Autoencoder circuit topology for project-lead review. **No final circuit topology may be implemented or trained until DR-31 is explicitly approved.** Until approval, `src/treescreen/quantum/circuit.py` contains only a stub raising `NotImplementedError("BLOCKED BY DESIGN APPROVAL: DR-31")`.
@@ -19,7 +19,7 @@ The four-qubit Quantum Autoencoder (QAE) computes a fold-local anomaly score for
 
 - **M0** (no gate / identity),
 - **M1** (Mahalanobis gate),
-- **M2** (classical `4 -> 2 -> 4` autoencoder gate — primary contrast `M4 vs M2`, DR-11), and
+- **M2** (classical `4 -> 2 -> 4` autoencoder gate â€” primary contrast `M4 vs M2`, DR-11), and
 - **M3** (unentangled four-qubit control gate).
 
 No quantum advantage is assumed a priori; a null result on `M4 vs M2` is an acceptable scientific outcome.
@@ -32,7 +32,7 @@ Each circuit acts on four qubits initialized in the computational zero state:
 
 $$|\psi_0\rangle = |0000\rangle = |0\rangle_0 \otimes |0\rangle_1 \otimes |0\rangle_2 \otimes |0\rangle_3$$
 
-using **zero-based wire indexing** `wires = [0, 1, 2, 3]` in PennyLane (corresponding to qubits 1, 2, 3, 4 in one-based notation in `MASTER_PROJECT.md` §8.2).
+using **zero-based wire indexing** `wires = [0, 1, 2, 3]` in PennyLane (corresponding to qubits 1, 2, 3, 4 in one-based notation in `MASTER_PROJECT.md` Â§8.2).
 
 ---
 
@@ -156,7 +156,7 @@ $$\text{CNOT}(0 \to 1),\quad \text{CNOT}(1 \to 2),\quad \text{CNOT}(2 \to 3),\qu
 ## 11. Trash-Qubit Locations
 
 - **Latent (kept) register:** wires `0` and `1` (zero-based) / qubits `1` and `2` (one-based).
-- **Trash register:** wires **`2` and `3`** (zero-based) / qubits **`3` and `4`** (one-based), as specified in `MASTER_PROJECT.md` §8.2 and §15.
+- **Trash register:** wires **`2` and `3`** (zero-based) / qubits **`3` and `4`** (one-based), as specified in `MASTER_PROJECT.md` Â§8.2 and Â§15.
 
 ---
 
@@ -168,7 +168,7 @@ The variational unitary $U(\theta_k)$ acts as the encoder of a 4-to-2 qubit Quan
 
 ## 13. Exact Loss Calculation
 
-Training minimises the **local trash-register loss** (`MASTER_PROJECT.md` §8.2 Eq. B) separately for each rotation $k \in \{0, 1, 2, 3\}$ over the fitting sound-view set $S$:
+Training minimises the **local trash-register loss** (`MASTER_PROJECT.md` Â§8.2 Eq. B) separately for each rotation $k \in \{0, 1, 2, 3\}$ over the fitting sound-view set $S$:
 
 $$\mathcal{L}(\theta_k) = 1 - \frac{1}{2|S|} \sum_{v \in S} \sum_{w \in \{2, 3\}} \Pr(q_w = 0 \mid v; \theta_k).$$
 
@@ -185,11 +185,11 @@ This local single-qubit marginal loss is implemented independently of circuit ex
 
 For any valid view $v$ and rotation $k$:
 
-1. **Per-rotation raw trash distance** (`MASTER_PROJECT.md` §8.2 Eq. C):
+1. **Per-rotation raw trash distance** (`MASTER_PROJECT.md` Â§8.2 Eq. C):
    $$d_{vk} = 1 - F_{vk}, \qquad F_{vk} = \Pr(q_2 q_3 = 00 \mid v; \theta_k) \in [0, 1].$$
    In big-endian 16-state ordering `(w0, w1, w2, w3)`, both trash bits are zero iff `idx % 4 == 0`, so $F_{vk} = \sum_{m=0}^{3} p_{4m}$.
 
-2. **Per-rotation fitting-set percentile** (`MASTER_PROJECT.md` §8.2 item 4, Contract C3):
+2. **Per-rotation fitting-set percentile** (`MASTER_PROJECT.md` Â§8.2 item 4, Contract C3):
    $$p_{vk} = \frac{1}{|S|} \sum_{u \in S} \mathbf{1}[d_{uk} < d_{vk}] \in [0, 1],$$
    where $\{d_{uk}\}_{u \in S}$ are the raw distances on the fitting sound views under rotation $k$ (strict inequality `<`).
 
@@ -325,8 +325,8 @@ flowchart LR
 |---|---|---|---|
 | **Single-qubit rotation axes** | `RY` in both layers (8 params/rotation) | (a) `RY` in Layer 0 + `RZ` in Layer 1; (b) `RX` + `RY` + `RZ` | With 4 qubits, 2 layers, and the locked budget of **8 trainable angles per rotation** (`DR-05`), each qubit gets 1 trainable gate per layer. Since the input state $\bigotimes R_Y(\phi)|0\rangle$ has purely real amplitudes, `RY` + `CNOT` explores real orthogonal state transformations directly. Switching Layer 1 to `RZ` (which applies phases without changing computational-basis probabilities unless followed by another `RY`/`RX`) would waste Layer 1 parameters right before $Z$-basis trash measurement! |
 | **CNOT connectivity** | Cyclic ring `(0->1, 1->2, 2->3, 3->0)` per layer | (a) Linear chain `(0->1, 1->2, 2->3)`; (b) Star `(0->2, 0->3, 1->2, 1->3)` | Linear chain leaves wire `3` with no outgoing CNOT back to kept wires; bipartite star misses `(0->1)` and `(2->3)` intra-register mixing. The 4-CNOT ring couples all adjacent wires symmetrically across both layers, matching standard hardware-efficient ansatzes. |
-| **Parameter sharing** | 4 independent $\theta_k$ (`4 × 8 = 32` params) | Shared $\theta$ across rotations (8 params) | Locked by DR-05 (`32` trainable angles total). Independent $\theta_k$ allows each rotation to adapt to the cue placed in its trash register. |
-| **Trash measurement** | Local single-qubit marginals for training (Eq. B); joint `00` fidelity for distance (Eq. C) | Global `1 - Pr(00)` for training | Locked by `MASTER_PROJECT.md` §8.2 Eq. B and Eq. C; local cost mitigates barren plateaus during training. |
+| **Parameter sharing** | 4 independent $\theta_k$ (`4 Ã— 8 = 32` params) | Shared $\theta$ across rotations (8 params) | Locked by DR-05 (`32` trainable angles total). Independent $\theta_k$ allows each rotation to adapt to the cue placed in its trash register. |
+| **Trash measurement** | Local single-qubit marginals for training (Eq. B); joint `00` fidelity for distance (Eq. C) | Global `1 - Pr(00)` for training | Locked by `MASTER_PROJECT.md` Â§8.2 Eq. B and Eq. C; local cost mitigates barren plateaus during training. |
 
 ---
 
@@ -335,5 +335,5 @@ flowchart LR
 | Item | Status |
 |---|---|
 | Specification drafted | Complete (2026-12-14, Person 4 / AI coding agent) |
-| DR-31 Project Lead Review | **PENDING — BLOCKED BY DESIGN APPROVAL** |
+| DR-31 Project Lead Review | **PENDING â€” BLOCKED BY DESIGN APPROVAL** |
 | Final circuit implementation in `src/treescreen/quantum/circuit.py` | **BLOCKED** until explicit lead approval above |

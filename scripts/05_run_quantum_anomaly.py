@@ -242,11 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     analytic_audit.to_csv(output / "unentangled_circuit_audit.csv", index=False)
 
     shot_summary = [
-        {
-            k: v
-            for k, v in rec.items()
-            if k not in ("analytic_distances", "shot_distances")
-        }
+        {k: v for k, v in rec.items() if k not in ("analytic_distances", "shot_distances")}
         for rec in shot_deviations
     ]
     manifest = {
