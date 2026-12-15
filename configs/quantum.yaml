@@ -1,0 +1,45 @@
+# Phase 4 (CR-2 Phase 3 quantum track) configuration.
+# All training/noise defaults are proposals pending DR-31 / DR-55 / DR-56 approvals.
+# Never treat simulator output as quantum-hardware output.
+
+framework: "pennylane"
+device: "default.qubit"          # DR-19 approved simulator
+n_qubits: 4                      # locked (DR-05)
+n_rotations: 4                   # locked (DR-05): four cyclic cue-order rotations
+n_layers: 2                      # locked (DR-05)
+n_params_per_rotation: 8         # locked (DR-05)
+n_trainable_params: 32           # 4 * 8 = 32
+trash_wires: [2, 3]              # 0-based PennyLane wires (qubits 3, 4 in 1-based notation)
+cue_order: ["a", "s", "lambda", "tau"]
+roll_direction: "left"           # np.roll(angles, -k)
+
+# DR-31 approval gate: must remain false until lead approves docs/design/qae_circuit_spec.md
+dr31_approved: false
+
+training:                        # DR-55 proposals (analytic training, shots=None)
+  execution_mode: "analytic"
+  shots: null                    # DR-19: analytic statevector for training
+  optimizer: "adam"
+  learning_rate: 0.05
+  steps: 200
+  n_restarts: 1
+  initialization: "gaussian"     # Gaussian init proposal (Zhang et al. [20])
+  gaussian_std: 0.1
+  early_stopping_patience: 25
+  early_stopping_tol: 1.0e-6
+
+evaluation:                      # DR-19 approved shot protocol
+  analytic: true
+  primary_shots: 10000
+  sensitivity_shots: [1000, 5000]
+
+seed: 12345
+
+noise:                           # DR-56 optional generic simulated-noise hook (NOT hardware noise)
+  enabled: false                 # ideal noiseless simulation is default
+  channel: "depolarizing"        # depolarizing | bit_flip | phase_flip | amplitude_damping
+  strength: 0.0
+  simulator_device: "default.mixed"
+
+outputs:
+  subdir: "quantum_anomaly"

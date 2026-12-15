@@ -1,0 +1,21 @@
+# Dynamic reliability gate configuration (Contract C4).
+# Parameterisation choices are provisional proposals under DR-53 pending Lead + P5 approval.
+
+n_cues: 4
+cue_order: ["a", "s", "lambda", "tau"]
+
+# DR-53 proposals
+learn_gamma: true                # PDF 32-scalar accounting treats gamma as learnable (4 params)
+learn_delta: true                # provisional: learnable cue-quality weight delta (4 params)
+init_gamma: 0.0                  # identity start: g = 1 + tanh(0) = 1
+init_delta: 0.0
+detach_rho: false                # provisional: keep rho attached unless DR-53 approves detachment
+standardize_before_gating: true  # provisional: gate applied to train-fold standardised cues x_tilde
+
+# Locked M0-M4 detector mapping (DR-11 / Contract C4)
+model_detector_map:
+  M0: "none"
+  M1: "mahalanobis"
+  M2: "classical_ae"
+  M3: "unentangled"
+  M4: "quantum_ae"

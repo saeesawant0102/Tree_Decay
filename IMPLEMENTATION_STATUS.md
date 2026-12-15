@@ -1,5 +1,13 @@
 # IMPLEMENTATION_STATUS.md — Implementation Tracker
 
+## Phase 4 (CR-2: Phase 3 Quantum & Gating Track) status update — 2026-12-14
+
+Person 4's Quantum Anomaly Detection & Dynamic Gating work (`P4-T01`–`P4-T09` in the original 5-phase breakdown; `P3-T02`, `P3-T09`–`P3-T15`, `P3-T17` under CR-2) has been implemented for all non-circuit components on top of commit `9de0c96` (`main`), using a fresh Python 3.11.17 `.venv`:
+
+- **DR-31 remains `BLOCKED BY DESIGN APPROVAL`:** `docs/design/qae_circuit_spec.md` is drafted and submitted for project-lead review; `src/treescreen/quantum/circuit.py` and `QuantumAutoencoder` (`src/treescreen/quantum/qae.py`) raise `NotImplementedError("BLOCKED BY DESIGN APPROVAL: DR-31")`. QAE/M4 is **not** implemented or trained.
+- **Implemented & unit/integration-tested (synthetic only):** `src/treescreen/quantum/{encoding,unentangled_circuit,shots,noise}.py`, `src/treescreen/gating/{gate,gated_features}.py` (reusing `treescreen.anomaly.{quantum_math,quantum_control,gate}` without duplication), `configs/{quantum,gate}.yaml`, `scripts/05_run_quantum_anomaly.py`, `docs/{quantum_training_budget,gating_spec}.md`, `docs/handoffs/phase_4_handoff.md`, and `tests/{quantum,gating,integration/test_phase3_phase4.py}`.
+- **Observed test & lint run (2026-12-14):** `pytest tests/quantum tests/gating tests/integration/test_phase3_phase4.py tests/anomaly/test_quantum_math.py tests/anomaly/test_quantum_control.py tests/anomaly/test_gate.py -v` → **40 passed, 1 skipped** (`CUDA unavailable`); `ruff check src tests scripts` → **All checks passed**; `black --check src tests scripts` → **94 files unchanged**. Evidence level: **INTEGRATION-TESTED (synthetic only)** for non-circuit quantum control + gating (`M0–M3`); QAE/`M4` remains **PLANNED / BLOCKED BY DESIGN APPROVAL**.
+
 ## Local Phase 3 work in progress — 2026-12-11
 
 On Tanish's instruction work proceeded without waiting for team approval. This work was based on `main` at `f90abe9` (Phase 2 merged via PR #2). The older Phase 2 pre-merge statements below are historical and have not been reconciled. `origin/develop` was at `2ef8908` at clone time; it was not updated by this work.
@@ -36,7 +44,7 @@ Phase statuses: `NOT STARTED`, `IN PROGRESS`, `BLOCKED`, `IMPLEMENTED`, `TESTED`
 | Phase 0 — lead prerequisites (repo, PDF in `docs/reference/`, prototype reconciliation) | Project lead | IN PROGRESS | — | n/a | R-03 prototype not supplied; R-04 real-data details outstanding |
 | Phase 1 — Dataset engineering | Person 1 | TESTED | SYNTHETIC-VERIFIED (consumer side now exercised by Phase 2) | Merged into `main` (PR #1); `develop` not updated | Real data PENDING; `develop` sync (KI-15) |
 | Phase 2 — Features | Person 2 | **TESTED** | **SYNTHETIC-VERIFIED** | Producer side ready; awaiting commit/push (H7), lead review (H8), Phase 3 inspection (H10) | Real images PENDING; DR-41 learned segmentation |
-| Phase 3 — Anomaly detection (classical + quantum), dynamic gating, B1/B2 | Persons 3 + 4 | NOT STARTED | PLANNED | No | Phase 2 merge; **DR-31 blocks only the QAE circuit (P3-T10)** |
+| Phase 3 — Anomaly detection (classical + quantum), dynamic gating, B1/B2 | Persons 3 + 4 | PARTIAL (DR-31 blocked) | INTEGRATION-TESTED (synthetic; classical M1–M3, unentangled control, gate) | Partial (`phase_3_handoff.md` + `phase_4_handoff.md`; uncommitted on `main` `9de0c96`) | **DR-31 blocks QAE/M4 (`P3-T10` / `P4-T03`)**; DR-47..DR-57 open |
 | Phase 4 — Multi-view model + evaluation | Person 5 | NOT STARTED | PLANNED | No | Phase 3; **DR-39 (B0 data source)** |
 
 **Statement of fact (2026-12-11):** In a fresh Linux clone with a new Python 3.11.18 `.venv` built from the pinned requirements, the Phase 1 suite initially gave **35 passed / 1 failed**. The failure was a fixture checksum mismatch caused by CRLF line endings (KI-14). It was fixed (CSV content unchanged), and the full suite now gives **119 passed, 1 skipped** (`real_data`), coverage 93 %, with `ruff` and `black` clean. Phase 2 feature extraction runs end to end on synthetic data only. **No real images, thermal files or tomography data exist yet.**
@@ -200,9 +208,9 @@ Phase statuses: `NOT STARTED`, `IN PROGRESS`, `BLOCKED`, `IMPLEMENTED`, `TESTED`
 | Interface | Contract | Status | Evidence |
 |---|---|---|---|
 | Phase 1 loader → Phase 2 feature extraction | C1 | **INTEGRATION-TESTED (synthetic)** — both sides | `tests/integration/test_phase2_pipeline.py::test_c1_to_c2_contract_with_splits`, `test_cli_extract_features_on_phase1_fixture`; `tests/features/test_assemble.py::test_phase1_fixture_runs_without_errors` |
-| Phase 2 feature tables → Phase 3 (detectors, gate) | C2 | PARTIAL — producer side tested (writer, loader, validators, `view_matrix`); consumer side NOT TESTED | `tests/features/test_store.py` |
-| Phase 3 classical scores → Phase 3 quantum/gating track and Phase 4 | C3 | NOT TESTED; interface not yet agreed (`docs/anomaly_interface.md`) | none |
-| Phase 3 gated features → Phase 4 multi-view model | C4 | NOT TESTED | none |
+| Phase 2 feature tables → Phase 3 (detectors, gate) | C2 | INTEGRATION-TESTED (synthetic) | `tests/features/test_store.py`, `tests/anomaly/test_c1_c2_integration.py`, `tests/integration/test_phase3_phase4.py` |
+| Phase 3 classical scores → Phase 3 quantum/gating track and Phase 4 | C3 | INTEGRATION-TESTED (synthetic; M1–M3 & unentangled circuit; M4 blocked by DR-31) | `tests/integration/test_phase3_phase4.py` |
+| Phase 3 gated features → Phase 4 multi-view model | C4 | PARTIAL — producer side tested (`DynamicGate`, `M0–M4` mapping, `gate_view_arrays`); Phase 5 consumer NOT TESTED | `tests/gating/*.py`, `tests/integration/test_phase3_phase4.py` |
 | Phase 2 trunk bbox → Phase 4 B3 | C2/C5 | producer side tested (bbox columns validated); consumer NOT TESTED | `test_store.py` (bbox rules) |
 | Phase 4 pipeline → evaluation and final ranking | C5 | NOT TESTED | none |
 
@@ -330,7 +338,7 @@ None. Phase 2 implementation choices (front-half annulus, Z³ weighting, centre-
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | ☑ | ☑ (synthetic) | ☑ (consumer side via Phase 2 tests) | ☑ | ☑ | ☑ (synthetic fixture) | ☑ | ◐ merged into `main` (PR #1), not `develop` | ☑ | ☑ (Person 2, 2026-12-11; KI-14 found & fixed) | TESTED |
 | 2 | ☑ (learned segmentation deferred, DR-41) | ☑ (synthetic) | ◐ (C1 side ☑; Phase 3 consumer pending) | ☑ | ☑ | ☑ (synthetic feature tables, validators pass) | ☐ awaiting approval | ☐ | ☑ | ☐ | TESTED |
-| 3 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | NOT STARTED |
+| 3 | ◐ (QAE `P3-T10` / `P4-T03` blocked by DR-31) | ☑ (synthetic; 40 passed, 1 skipped on quantum+gating) | ◐ (C2/C3 ☑; C4 producer ☑, Phase 5 consumer pending) | ☑ | ☑ | ◐ (`05` control outputs tested) | ☐ awaiting approval | ☐ | ☑ (`phase_3` + `phase_4`) | ☐ | PARTIAL |
 | 4 | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | NOT STARTED |
 
 ## Scientific-validation ladder (separate from code status)
@@ -349,6 +357,7 @@ None. Phase 2 implementation choices (front-half annulus, Z³ weighting, centre-
 
 | Date | Author | Change | Docs touched |
 |---|---|---|---|
+| 2026-12-14 | Person 4 (agent) | **Phase 4 / CR-2 Phase 3 quantum & gating track implemented (non-circuit tasks):** created `docs/design/qae_circuit_spec.md` (DR-31 **BLOCKED BY DESIGN APPROVAL**), `docs/{quantum_training_budget,gating_spec}.md`, `docs/handoffs/phase_4_handoff.md`, `configs/{quantum,gate}.yaml`, `src/treescreen/quantum/{encoding,circuit,qae,unentangled_circuit,shots,noise}.py` (`circuit.py`/`qae.py` stubbed for DR-31), `src/treescreen/gating/{gate,gated_features}.py`, `scripts/05_run_quantum_anomaly.py`, and tests in `tests/{quantum,gating,integration/test_phase3_phase4.py}`. Observed 40 passed / 1 skipped (`gpu`) on quantum+gating+integration tests; `ruff` and `black` clean (94 files). | `IMPLEMENTATION_STATUS.md`, `docs/*`, `configs/*`, `src/treescreen/{quantum,gating}/*`, `scripts/05_*`, `tests/*` |
 | 2026-12-11 | Person 2 (agent) | CR-2 amendment: added **P4-T01 Real dataset download and ingestion** as the first Phase 4 task (former P4-T01…T11 → P4-T02…T12); new DR-72; planned `scripts/13_download_dataset.py` | `MASTER_PROJECT.md`, `IMPLEMENTATION_STATUS.md`, `README.md`, `CR-2` |
 | 2026-12-11 | Person 2 (agent) | **CR-2:** restructured the plan from five phases to four (old Phase 3 + 4 → Phase 3 "Anomaly detection (classical + quantum), gating, B1/B2", two tracks, branch `phase-3/anomaly-gating`; old Phase 5 → Phase 4, branch `phase-4/multiview-evaluation`); task IDs renumbered with former IDs listed; DR-29 amended; MASTER → v0.2.0 | `MASTER_PROJECT.md`, `IMPLEMENTATION_STATUS.md`, `README.md`, `docs/decisions/CR-2-four-phase-restructure.md` |
 | 2026-12-11 | Person 2 (agent) | **Phase 2 implemented (P2-T01…T11), TESTED / SYNTHETIC-VERIFIED:** `src/treescreen/features/*`, `configs/features.yaml`, `scripts/03_extract_features.py`, `scripts/11_pilot_repeatability.py`, 83 new tests, docs (`feature_spec`, `segmentation_model_card`, `thermal_calibration`, `phase_2_handoff`). Full suite 119 passed / 1 skipped, coverage 93 %, ruff + black clean. DR-33, 41–46 proposals recorded in MASTER §36.3 | all of the above + `MASTER_PROJECT.md` §25, §26.2, §36.3 |
