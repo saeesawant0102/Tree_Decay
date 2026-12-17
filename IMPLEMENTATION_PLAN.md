@@ -23,7 +23,7 @@ Update your own row whenever you start or finish something.
 
 | Person | Working on | Next | Waiting for |
 |---|---|---|---|
-| Tanish | T1/T6/T7/T8 reconciled on `data/hrdina-ingest-reconciled`; Step 0 review done | T1 PR review; T3–T5 & T11 once Drive RGB photos + `ultralytics` are mounted | Drive RGB photo access (`01-Photo-iPhone12Pro`), Saee (T1 review) |
+| Tanish | T1 merged; T6–T8 prepared; real-photo pilot and partial visual checks underway | Investigate missed backpack anchors; complete T3–T5 and T11 | Reliable, manually checked view selection and real-data validation |
 | Avani | Step 0 done (0.1–0.5), pull request in review | V1 segmentation v2 | Step 0 reviews: Saee (formats, fake files), Aashka (model interface), Tanish (outline rules, data columns) |
 | Saee | S6 draft the analysis plan | S1 review the data pull request, S2 splits | Step 0 (Avani), T1 (pull request to review) |
 | Aashka | K6 DR-31 quantum circuit | K1, K2 models | Step 0 (Avani) |
@@ -86,17 +86,17 @@ Every task that touches the real photos, scans or labels. Tanish shares scores, 
 
 | ID | Task | Stage | Needs | Status | Evidence |
 |---|---|---|---|---|---|
-| T1 | Push the data pull request (`data/hrdina-ingest`) and answer review comments | 1 | — | 🟡 | reconciled `ce5cc80`+`1c37574` onto `data/hrdina-ingest-reconciled` (`main` `5490f22`); real IDs sanitized; `arborsonic.py` XML order fix; Step 0 review (`docs/reviews/step0_tanish_review.md`); synthetic tests pass; push/PR awaiting Tanish |
+| T1 | Push the data pull request (`data/hrdina-ingest`) and answer review comments | 1 | — | ✅ | Clean ingestion branch merged into the team's new private repository on 18 Dec (merge `753aa0e`); review was waived by the project lead. |
 | T2 | Mark CR-3 as accepted (see §6) | 1 | — | ✅ | status line in `docs/decisions/CR-3-real-data-rescope.md`, on `data/hrdina-ingest` |
-| T3 | Run the backpack view picker (`scripts/14_detect_backpack.py`) on 3 trees, then on all trees with photos | 1 | — | ⛔ | blocked: Google Drive RGB photos (`01-Photo-iPhone12Pro`) and `ultralytics` unavailable locally; path-safety hardened |
-| T4 | Check 30 random trees by eye, fix failures by hand, save `detections.csv` (Drive) | 1 | T3 | ⛔ | blocked by T3 (no local Drive photo access) |
-| T5 | Build the Stage 1 dataset in Drive (`scripts/15_ingest_hrdina.py`) and run `scripts/01_validate_dataset.py` until it reports VALID | 1 | T4 | ⛔ | blocked by T3/T4 (no local Drive photo access); synthetic end-to-end verified |
+| T3 | Run the backpack view picker (`scripts/14_detect_backpack.py`) on 3 trees, then on all trees with photos | 1 | — | 🟡 | A separate Python 3.13 Colab adaptation processed 3 trees (223 JPEGs): 12, 1 and 0 detections. Two trees had no centered anchor; the third had two candidate anchors whose direction and views need checking. This was not the repository script or a Python 3.11 run; full processing remains pending. |
+| T4 | Check 30 random trees by eye, fix failures by hand, save `detections.csv` (Drive) | 1 | T3 | 🟡 | A reproducible 30-tree candidate list and exploratory previews are prepared; partial image spot checks found identification sheets, markers and exposure issues. Complete detector review and corrections remain pending; no final detections file has been approved. |
+| T5 | Build the Stage 1 dataset in Drive (`scripts/15_ingest_hrdina.py`) and run `scripts/01_validate_dataset.py` until it reports VALID | 1 | T4 | ⛔ | Blocked by incomplete detection and visual review (T3/T4); synthetic end-to-end verified, real-data build and validation not yet run. |
 | T6 | Record the labels checksum (§7) and finish the data card: counts, label sources, flags, exclusions | 1 | — | ✅ | v3 SHA-256 verified; 123/12/144/1 + 274 Pred/86 decayed + 25/26 vs 24/25 reconciled in `docs/datasets/hrdina_aidecay.md` |
 | T7 | Build `context.csv`: genus, leaf type, height, DBH from the scan circumference (site and survey date go only in `groups.csv`) | 1 | 0.1 | ✅ | `scripts/19_build_step0_tables.py`; private validated CSVs in `Tree_Decay_data/work/`; scan-derived DBH caveat documented |
 | T8 | Build `groups.csv`: the 33 groups (7 rope-park circuits, 24 Mašťov survey dates, Karlovy Vary, Hory) | 1 | 0.1 | ✅ | 33 groups verified (0 mismatches, 280 & 275 sets) in `Tree_Decay_data/work/`; survey-date spatial proxy limitation documented |
 | T9 | Send Saee the data counts for the analysis plan | 1 | T5, T6 | ⬜ | |
 | T10 | Email Dr Hrdina the open questions about the data | 1 | — | ⬜ | |
-| T11 | Pick 40 trees × 3 views spread over sites and months, and draw the 120 trunk outlines | 2 | 0.3 | ⬜ | |
+| T11 | Pick 40 trees × 3 views spread over sites and months, and draw the 120 trunk outlines | 2 | 0.3 | 🟡 | A label-blind, stratified list of 40 candidate trees is prepared privately. Views are not yet selected and outlines have not been drawn; the final list depends on T3–T5 quality checks. |
 
 ### 4.2 Avani: trunk segmentation, cues and image embeddings
 
