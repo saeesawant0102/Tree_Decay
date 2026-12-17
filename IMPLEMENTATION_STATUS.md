@@ -1,5 +1,14 @@
 # IMPLEMENTATION_STATUS.md — Implementation Tracker
 
+## Saee checkpoint (Stage A, `eval/grouped-cv`) — 2026-12-17
+
+- **Done:** S2 (`make_repeated_grouped_folds`, `scripts/19_make_folds.py`), S3 (`treescreen.pipeline.cv_runner`, `scripts/20_run_cv.py`), S4 (`treescreen.evaluation.{metrics,bootstrap}`, `scripts/21_evaluate.py`), S5 (`tests/evaluation/test_leakage_and_shuffle.py` + `shuffle_labels`), S6 (`docs/analysis_plan_v1.md` draft), S7 (`docs/analysis_plan_review.md` draft), S1 (`docs/pr_review_checklist.md`), S8 (`tests/integration/test_s8_runner_interfaces.py`, `docs/i2_dry_run_guide.md`, `IMPLEMENTATION_PLAN.md` §1/§4.3/§10).
+- **Files changed/added:** `src/treescreen/data/splits.py`, `src/treescreen/pipeline/{__init__,cv_runner}.py`, `src/treescreen/evaluation/{__init__,metrics,bootstrap}.py`, `scripts/{19_make_folds,20_run_cv,21_evaluate}.py`, `tests/data/test_folds_v2.py`, `tests/pipeline/test_cv_runner.py`, `tests/evaluation/{test_evaluation,test_leakage_and_shuffle}.py`, `tests/integration/test_s8_runner_interfaces.py`, `docs/{analysis_plan_v1,analysis_plan_review,pr_review_checklist,i2_dry_run_guide}.md`, `IMPLEMENTATION_PLAN.md`, `IMPLEMENTATION_STATUS.md`.
+- **Tests run (synthetic only, Anaconda Python 3.13.9, `PYTHONPATH=src`):**
+  - `pytest tests/data/test_folds_v2.py tests/pipeline/test_cv_runner.py tests/evaluation/test_evaluation.py tests/evaluation/test_leakage_and_shuffle.py tests/integration/test_s8_runner_interfaces.py tests/interfaces/test_step0_formats.py tests/interfaces/test_step0_model_and_masks.py -v` → **63 passed**.
+  - `ruff check` & `black --check` on all 14 new/modified Python files → **All checks passed / 14 files unchanged**.
+- **Next exact action:** Saee reviews diff, commits, pushes `eval/grouped-cv`, and opens PR 1 to `main` (S8). When Tanish pushes `data/hrdina-ingest` (T1), run S1 checklist. Stage B starts only after PR 1 + T1 merge and T9 aggregates arrive.
+
 ## Phase 4 (CR-2: Phase 3 Quantum & Gating Track) status update — 2026-12-14
 
 Person 4's Quantum Anomaly Detection & Dynamic Gating work (`P4-T01`–`P4-T09` in the original 5-phase breakdown; `P3-T02`, `P3-T09`–`P3-T15`, `P3-T17` under CR-2) has been implemented for all non-circuit components on top of commit `9de0c96` (`main`), using a fresh Python 3.11.17 `.venv`:
