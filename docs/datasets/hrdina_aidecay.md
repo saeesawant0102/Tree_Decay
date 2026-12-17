@@ -43,9 +43,9 @@ Consequences for this project: the label is ArborSonic's defect-area estimate, n
 
 ## Views (`views.csv`)
 
-* Only `Pred` (before chalk marking) photos are used, so sensor marks cannot leak into the images.
+* Only `Pred` (before chalk marking) photos are used to reduce sensor-mark leakage. This folder name does not establish that all other markings or equipment are absent: visual spot checks found survey markers, and one image appears to contain colored marks near the trunk. Check the original images and assess potential leakage before model fitting.
 * The README states that a black backpack always lies **north** of the tree. Frames with the backpack centred behind the trunk are taken from the south (bearing 180°). These anchors split the continuous photo spiral (≈ 3 rings, no pauses) into rings; bearings inside a ring are interpolated; walking direction comes from the backpack's drift after each anchor (`treescreen.data.hrdina`).
-* Backpack positions come from a COCO-pretrained detector (`scripts/14_detect_backpack.py`, class "backpack"). **Not yet checked on real photos**: inspect the chosen views of the first trees before using the features.
+* Backpack positions come from a COCO-pretrained detector (`scripts/14_detect_backpack.py`, class "backpack"). A separate preliminary Colab adaptation detected 12/108, 1/61 and 0/54 images in three trees; only the first had two candidate centered passes. The repository script itself and the complete view-selection pipeline remain unverified on real data. Check false positives, misses, anchor direction and selected views before using the features.
 * Ring 0 (first ring) is used by default; which ring best shows the lower trunk still has to be checked visually.
 
 ## Spatial groups and sampling
