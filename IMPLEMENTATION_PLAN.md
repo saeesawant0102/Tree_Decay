@@ -24,7 +24,7 @@ Update your own row whenever you start or finish something.
 | Person | Working on | Next | Waiting for |
 |---|---|---|---|
 | Tanish | T1 push the data pull request | T3–T5 build the dataset | — |
-| Avani | Step 0 done (0.1–0.5), pull request in review | V1 segmentation v2 | Step 0 reviews: Saee (formats, fake files), Aashka (model interface), Tanish (outline rules, data columns) |
+| Avani | V1–V5 code done on `feat/segmentation-v2` (V1, V5 need one Colab run with real weights) | V6 pull request after Step 0 is merged; V7 after I1 | Step 0 review and merge; Tanish's I1 report for V7 |
 | Saee | S6 draft the analysis plan | S1 review the data pull request, S2 splits | Step 0 (Avani), T1 (pull request to review) |
 | Aashka | K6 DR-31 quantum circuit | K1, K2 models | Step 0 (Avani) |
 
@@ -104,11 +104,11 @@ Built on 20–30 of her own phone photos of trees (a circle around the trunk, tr
 
 | ID | Task | Stage | Needs | Status | Evidence |
 |---|---|---|---|---|---|
-| V1 | Segmentation v2: the current method plus a promptable model (for example SAM); one function returns a trunk mask per photo | 2 | 0.1 | ⬜ | |
-| V2 | Scoring script: overlap (IoU) between masks and the check outlines, reported by site and view | 2 | 0.1, 0.3 | ⬜ | |
-| V3 | Cue set `park_rgb_v1`: add β (basal flare) and ω (stem irregularity) from the trunk mask, update a and λ, take τ and s out of the config | 2 | V1 | ⬜ | |
-| V4 | Repeatability code: how stable each cue is across different 6-view draws | 2 | V3 | ⬜ | |
-| V5 | Embedding extractor: a frozen pretrained network (for example DINOv2) on trunk crops, batched and cached, ready for Colab; plus baseline B3 (embeddings + covariates) built to the interface | 2 | V1, 0.2 | ⬜ | |
+| V1 | Segmentation v2: the current method plus a promptable model (for example SAM); one function returns a trunk mask per photo | 2 | 0.1 | 🟡 | `segment_trunk()` + `SamTrunkSegmenter` in `src/treescreen/features/segmentation/v2.py`, `scripts/19_segment_trunks.py`; tested with a stand-in SAM on synthetic scenes. **Left:** one run with the real SAM weights on ~20 phone photos (Colab), then I1; branch `feat/segmentation-v2` |
+| V2 | Scoring script: overlap (IoU) between masks and the check outlines, reported by site and view | 2 | 0.1, 0.3 | ✅ | `src/treescreen/features/segmentation_scoring.py`, `scripts/20_score_segmentation.py` (IoU/Dice by site and view slot; shareable summary + per-view file for Drive); branch `feat/segmentation-v2` |
+| V3 | Cue set `park_rgb_v1`: add β (basal flare) and ω (stem irregularity) from the trunk mask, update a and λ, take τ and s out of the config | 2 | V1 | ✅ | `src/treescreen/features/park.py` (one DBH-based scale per tree, β, leave-one-out ellipse ω, a in 0–2 m band, λ), `configs/features_park.yaml` (no τ, s), park mode in `scripts/03_extract_features.py`; synthetic checks in `docs/feature_spec.md` §10 (β over-states flare: documented); branch `feat/segmentation-v2` |
+| V4 | Repeatability code: how stable each cue is across different 6-view draws | 2 | V3 | ✅ | `src/treescreen/features/cue_repeatability.py` (ICC(1,1), within/between SD per cue), `scripts/21_cue_repeatability.py` (draws = `15_ingest_hrdina.py --ring k`); branch `feat/segmentation-v2` |
+| V5 | Embedding extractor: a frozen pretrained network (for example DINOv2) on trunk crops, batched and cached, ready for Colab; plus baseline B3 (embeddings + covariates) built to the interface | 2 | V1, 0.2 | 🟡 | `src/treescreen/features/embeddings.py` (masked square crops, DINOv2 via torch.hub, batched, cached), `scripts/22_extract_embeddings.py`, B3 in `src/treescreen/baselines/b3_image.py` (interface, inner-fold tuning); tested with a stand-in network. **Left:** one Colab run with the real DINOv2 weights; branch `feat/segmentation-v2` |
 | V6 | Merge V1–V5 by pull request, ready for Tanish to run at I1 | 2 | V1–V5 | ⬜ | |
 | V7 | Fix segmentation from Tanish's I1 quality report until the quality set in the analysis plan is met | 2 | I1 report | ⬜ | |
 
@@ -230,6 +230,7 @@ Aggregates only; details in [`docs/datasets/hrdina_aidecay.md`](docs/datasets/hr
 
 | Date | Who | What | Task |
 |---|---|---|---|
+| 2026-12-17 | Avani | V1–V5 written and tested on synthetic data: segmentation v2 (SAM prompts + classical fallback), IoU scoring by site/view, park cues β and ω with one DBH scale per tree, cue repeatability across rings, DINOv2 embeddings + B3. SAM and DINOv2 still need one run with the real weights (Colab) | V1–V5 |
 | 2026-12-17 | Avani | Step 0 done: file formats and validators, model interface with a local CV loop, outline rules and converter, `docs/interfaces.md`, fake files for every format; pull request open for review | 0.1–0.5 |
 | 2026-12-17 | Tanish | Wrote this plan: four independent streams, no lead, CR-3 accepted, paper writing left for later | — |
 | 2026-12-16 | Tanish | Labels v3 built from the Drive copy; checksum recorded; branch `data/hrdina-ingest` ready to push | T1, T6 |

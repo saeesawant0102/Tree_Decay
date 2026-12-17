@@ -109,7 +109,7 @@ def test_cli_extract_features_error_exits(
     assert empty.returncode == 1 and "empty skeleton" in empty.stderr
     assert not list((tmp_empty_root / "processed").glob("*.parquet"))
     bad_cfg = tmp_path / "bad.yaml"
-    bad_cfg.write_text("segmentation:\n  backend: sam\n", encoding="utf-8")
+    bad_cfg.write_text("segmentation:\n  backend: mask2former\n", encoding="utf-8")
     cfg_err = _run(
         ["scripts/03_extract_features.py", "--config", str(bad_cfg)],
         tmp_empty_root,
