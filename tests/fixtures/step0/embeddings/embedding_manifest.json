@@ -1,0 +1,9 @@
+{
+  "crop_rule": "trunk mask bounding box, 10% margin (fake)",
+  "data_provenance": "synthetic",
+  "dim": 8,
+  "interfaces_version": "1.0.0",
+  "model_name": "fake_random",
+  "notice": "SYNTHETIC DATA \u2014 NOT A SCIENTIFIC RESULT",
+  "weights": "none"
+}

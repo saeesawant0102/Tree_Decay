@@ -1,0 +1,13 @@
+{
+  "cue_order": [
+    "a",
+    "beta",
+    "lambda",
+    "omega"
+  ],
+  "cue_set": "park_rgb_v1",
+  "data_provenance": "synthetic",
+  "interfaces_version": "1.0.0",
+  "notice": "SYNTHETIC DATA \u2014 NOT A SCIENTIFIC RESULT",
+  "segmentation_backend": "fake"
+}
