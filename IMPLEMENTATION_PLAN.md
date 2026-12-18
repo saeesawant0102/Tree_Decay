@@ -23,7 +23,7 @@ Update your own row whenever you start or finish something.
 
 | Person | Working on | Next | Waiting for |
 |---|---|---|---|
-| Tanish | T1 merged; T6–T8 prepared; real-photo pilot and partial visual checks underway | Investigate missed backpack anchors; complete T3–T5 and T11 | Reliable, manually checked view selection and real-data validation |
+| Tanish | Fix for the missed backpack anchors ready (branch `data/photo-anchors` + Colab notebook) | Run notebook steps 3–4 on a GPU runtime, review the trees left without a ring, then build and validate (T5) | GPU runtime; a person for the anchor review and the 120 outlines |
 | Avani | Step 0 done (0.1–0.5), pull request in review | V1 segmentation v2 | Step 0 reviews: Saee (formats, fake files), Aashka (model interface), Tanish (outline rules, data columns) |
 | Saee | S6 draft the analysis plan | S1 review the data pull request, S2 splits | Step 0 (Avani), T1 (pull request to review) |
 | Aashka | K6 DR-31 quantum circuit | K1, K2 models | Step 0 (Avani) |
@@ -88,15 +88,15 @@ Every task that touches the real photos, scans or labels. Tanish shares scores, 
 |---|---|---|---|---|---|
 | T1 | Push the data pull request (`data/hrdina-ingest`) and answer review comments | 1 | — | ✅ | Clean ingestion branch merged into the team's new private repository on 18 Dec (merge `753aa0e`); review was waived by the project lead. |
 | T2 | Mark CR-3 as accepted (see §6) | 1 | — | ✅ | status line in `docs/decisions/CR-3-real-data-rescope.md`, on `data/hrdina-ingest` |
-| T3 | Run the backpack view picker (`scripts/14_detect_backpack.py`) on 3 trees, then on all trees with photos | 1 | — | 🟡 | A separate Python 3.13 Colab adaptation processed 30 candidate trees (2,390 photos). Only 5 had two or more candidate centered passes; these remain unreviewed and direction is unverified. A case-insensitive folder matching fix was tested under Python 3.11. The repository detector and full dataset have not been run on real data. |
-| T4 | Check 30 random trees by eye, fix failures by hand, save `detections.csv` (Drive) | 1 | T3 | 🟡 | A reproducible 30-tree candidate list and exploratory previews are prepared; partial image spot checks found identification sheets, markers and exposure issues. Complete detector review and corrections remain pending; no final detections file has been approved. |
-| T5 | Build the Stage 1 dataset in Drive (`scripts/15_ingest_hrdina.py`) and run `scripts/01_validate_dataset.py` until it reports VALID | 1 | T4 | ⛔ | Blocked by incomplete detection and visual review (T3/T4); synthetic end-to-end verified, real-data build and validation not yet run. |
+| T3 | Run the backpack view picker (`scripts/14_detect_backpack.py`) on 3 trees, then on all trees with photos | 1 | — | 🟡 | Pilot (30 trees, nano model): only 5 trees had two centred anchors. Fix on branch `data/photo-anchors`: script 14 now uses the large model (`yolo11x`, 1280 px, conf 0.10) and resumes after a Colab disconnect; anchors closer than 25 photos are thinned. Colab notebook `Tree_Decay_stage1_build.ipynb` step 3 runs it on all trees (GPU runtime); not yet run on the full set. |
+| T4 | Check 30 random trees by eye, fix failures by hand, save `detections.csv` (Drive) | 1 | T3 | 🟡 | Branch `data/photo-anchors`: `scripts/20_photo_review_sheets.py anchors` draws every frame with the detected bag for trees without a ring and writes `manual_anchors_template.csv`; reviewed anchors go to script 15 `--manual-anchors` (views flagged `azimuth_from_manual_ring0`). `views` mode draws the 30-tree check. Review not done yet. |
+| T5 | Build the Stage 1 dataset in Drive (`scripts/15_ingest_hrdina.py`) and run `scripts/01_validate_dataset.py` until it reports VALID | 1 | T4 | 🟡 | Unblocked once T3/T4 have run: notebook steps 6–7 build and validate in Drive. Synthetic end-to-end run of the bundled code: VALID. |
 | T6 | Record the labels checksum (§7) and finish the data card: counts, label sources, flags, exclusions | 1 | — | ✅ | v3 SHA-256 verified; 123/12/144/1 + 274 Pred/86 decayed + 25/26 vs 24/25 reconciled in `docs/datasets/hrdina_aidecay.md` |
 | T7 | Build `context.csv`: genus, leaf type, height, DBH from the scan circumference (site and survey date go only in `groups.csv`) | 1 | 0.1 | ✅ | `scripts/19_build_step0_tables.py`; private validated CSVs in `Tree_Decay_data/work/`; scan-derived DBH caveat documented |
 | T8 | Build `groups.csv`: the 33 groups (7 rope-park circuits, 24 Mašťov survey dates, Karlovy Vary, Hory) | 1 | 0.1 | ✅ | 33 groups verified (0 mismatches, 280 & 275 sets) in `Tree_Decay_data/work/`; survey-date spatial proxy limitation documented |
-| T9 | Send Saee the data counts for the analysis plan | 1 | T5, T6 | ⬜ | |
+| T9 | Send Saee the data counts for the analysis plan | 1 | T5, T6 | ⬜ | `scripts/22_dataset_counts.py` writes the counts (aggregates only) after the build; notebook step 10. |
 | T10 | Email Dr Hrdina the open questions about the data | 1 | — | ⬜ | |
-| T11 | Pick 40 trees × 3 views spread over sites and months, and draw the 120 trunk outlines | 2 | 0.3 | 🟡 | A label-blind, stratified list of 40 candidate trees is prepared privately. Views are not yet selected and outlines have not been drawn; the final list depends on T3–T5 quality checks. |
+| T11 | Pick 40 trees × 3 views spread over sites and months, and draw the 120 trunk outlines | 2 | 0.3 | 🟡 | A label-blind list of 40 candidate trees is ready. `scripts/21_outline_pack.py` (notebook step 9) copies views 0/2/4 of those trees into one folder per tree for LabelMe. The 120 outlines themselves must be drawn by a person (annotation guide); not started. |
 
 ### 4.2 Avani: trunk segmentation, cues and image embeddings
 
@@ -230,6 +230,7 @@ Aggregates only; details in [`docs/datasets/hrdina_aidecay.md`](docs/datasets/hr
 
 | Date | Who | What | Task |
 |---|---|---|---|
+| 2026-12-18 | Tanish (agent) | Backpack-anchor fix: large detector by default, resumable detection, anchor thinning, reviewer-marked anchors, review sheets, outline pack, counts script, Colab build notebook; 15 new synthetic tests (276 passed) | T3, T4, T5, T9, T11 |
 | 2026-12-17 | Tanish (agent) | Reconciled `data/hrdina-ingest` onto `main` (`5490f22`), sanitized real IDs, fixed `arborsonic.py` XML `<Plane_Center>` order, reconciled 25/26 vs 24/25 report-picture counts, reviewed Step 0 (`step0_tanish_review.md`), added `scripts/19_build_step0_tables.py`, built/validated private `context.csv`/`groups.csv`/`labels.csv` (`Tree_Decay_data/work/`); T3–T5 blocked on Drive RGB photos | T1, T6, T7, T8 |
 | 2026-12-17 | Avani | Step 0 done: file formats and validators, model interface with a local CV loop, outline rules and converter, `docs/interfaces.md`, fake files for every format; pull request open for review | 0.1–0.5 |
 | 2026-12-17 | Tanish | Wrote this plan: four independent streams, no lead, CR-3 accepted, paper writing left for later | — |
