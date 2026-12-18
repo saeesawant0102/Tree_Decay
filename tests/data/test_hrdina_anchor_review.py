@@ -1,0 +1,265 @@
+"""Manual anchors, anchor thinning and the photo-check scripts (synthetic data only)."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+from PIL import Image
+
+from treescreen.data.hrdina import (
+    ManualAnchors,
+    assign_azimuths,
+    build_dataset,
+    read_manual_anchors,
+    select_views,
+    thin_anchors,
+)
+from treescreen.data.validate import validate_dataset
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).parent))
+from test_hrdina import _write_xlsx, orbit_offsets  # noqa: E402
+
+
+def _run(script: str, *args: str) -> subprocess.CompletedProcess:
+    env = {**os.environ, "PYTHONPATH": str(REPO / "src")}
+    return subprocess.run(
+        [sys.executable, str(REPO / "scripts" / script), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+
+
+# --------------------------------------------------------------------- ring helpers --
+
+
+def test_thin_anchors_keeps_the_more_centred_of_a_close_pair():
+    off = np.full(80, np.nan)
+    off[[1, 22, 78]] = [0.05, 0.01, 0.02]
+    assert thin_anchors([1, 22, 78], off, 25) == [22, 78]
+    assert thin_anchors([1, 40, 78], off, 25) == [1, 40, 78]
+
+
+def test_false_close_anchor_no_longer_makes_a_short_ring():
+    _, off = orbit_offsets(40, 2, 1, start_deg=180.0)
+    off[12] = 0.03  # a spurious centred detection 12 frames after the real anchor
+    ra = assign_azimuths(off)
+    spacing = np.diff(ra.anchors)
+    assert (spacing >= 25).all()
+    assert ra.method == "backpack"
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_manual_anchors_build_a_ring_without_detections(direction):
+    off = np.full(70, np.nan)
+    ra = assign_azimuths(off, manual=ManualAnchors([1, 64], direction))
+    assert ra.method == "manual" and ra.direction == direction
+    assert (ra.ring[1:64] == 0).all() and (ra.ring[64:] == -1).all() and ra.ring[0] == -1
+    assert ra.azimuth_deg[1] == pytest.approx(180.0)
+    quarter = 1 + round(63 / 4)
+    expected = (180.0 + direction * 360.0 * (quarter - 1) / 63) % 360
+    assert ra.azimuth_deg[quarter] == pytest.approx(expected)
+    assert all(p is not None for p in select_views(ra.azimuth_deg, ra.ring))
+
+
+def test_manual_direction_falls_back_to_detections():
+    _, off = orbit_offsets(30, 2, -1, start_deg=180.0)
+    ra = assign_azimuths(off, manual=ManualAnchors([0, 30], 0))
+    assert ra.direction == -1 and ra.method == "manual"
+
+
+def test_manual_none_records_no_ring():
+    _, off = orbit_offsets(30, 3, 1)
+    ra = assign_azimuths(off, manual=ManualAnchors([], 0))
+    assert (ra.ring == -1).all()
+    assert any("manual review" in n for n in ra.notes)
+
+
+def test_manual_short_ring_is_skipped():
+    ra = assign_azimuths(np.full(60, np.nan), manual=ManualAnchors([1, 10, 50], 1))
+    assert (ra.ring[10:50] == 0).all() and (ra.ring[1:10] == -1).all()
+    assert any("shorter than" in n for n in ra.notes)
+
+
+# ------------------------------------------------------------------ manual CSV reader --
+
+
+def test_read_manual_anchors(tmp_path):
+    p = tmp_path / "m.csv"
+    p.write_text(
+        "tree_id,south_frames,direction,reviewer,note\n"
+        "010122A901,64;1,-1,tk,ok\n"
+        "010122a902,none,,tk,bag never visible\n"
+        "020122a903,,,,\n",
+        encoding="utf-8",
+    )
+    m = read_manual_anchors(p)
+    assert set(m) == {"010122a901", "010122a902"}
+    assert m["010122a901"] == ManualAnchors([1, 64], -1, "ok")
+    assert m["010122a902"].south_frames == []
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "x1,1;64,1",
+        "010122a901,1;b,1",
+        "010122a901,1;64,2",
+        "010122a901,-1;64,1",
+    ],
+)
+def test_read_manual_anchors_rejects_bad_rows(tmp_path, row):
+    p = tmp_path / "m.csv"
+    p.write_text(f"tree_id,south_frames,direction\n{row}\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        read_manual_anchors(p)
+
+
+def test_read_manual_anchors_rejects_duplicates_and_missing_columns(tmp_path):
+    p = tmp_path / "m.csv"
+    p.write_text(
+        "tree_id,south_frames,direction\n010122a901,1;40,1\n010122a901,1;40,1\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="twice"):
+        read_manual_anchors(p)
+    p.write_text("tree_id,frames\n010122a901,1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing columns"):
+        read_manual_anchors(p)
+
+
+# --------------------------------------------------------------- dataset end to end --
+
+
+@pytest.fixture()
+def two_tree_source(tmp_path):
+    """Tree a901 has good detections; tree a902 has photos but no bag detections."""
+    src = tmp_path / "AiDecayData"
+    src.mkdir()
+    header = ["No.", "TreeID", "Genus", "Species", "TreeType", "Height", "Locality"]
+    rows = [
+        ["1", "010122a901", "Picea", "abies", "coniferous", "20.0", "lanovy-park"],
+        ["2", "010122a902", "Picea", "abies", "coniferous", "25.0", "lanovy-park"],
+    ]
+    _write_xlsx(src / "Trees-info.xlsx", [header] + rows)
+    det = []
+    _, off = orbit_offsets(27, 3, 1)
+    for tid, offsets in (("010122a901", off), ("010122a902", np.full(70, np.nan))):
+        pdir = src / "01-Photo-iPhone12Pro" / tid / f"{tid}_Pred"
+        pdir.mkdir(parents=True)
+        for i, o in enumerate(offsets):
+            name = f"IMG_2022_01_01-08_{15 + i // 30:02d}_{(2 * i) % 60:02d}_0000_{i:08X}.jpeg"
+            Image.new("RGB", (8, 12), (90, 70 + i % 50, 50)).save(pdir / name)
+            det.append({"tree_id": tid, "photo": name, "offset": o})
+    labels = pd.DataFrame(
+        {
+            "tree_id": ["010122a901", "010122a902"],
+            "label_source": ["protocol", "picture"],
+            "defect_max_pct": [35.0, 2.0],
+            "y30": [1, 0],
+            "layers_height_m_pct": ["1.5m:35.0", "1m:2.0"],
+        }
+    )
+    labels.to_csv(tmp_path / "labels.csv", index=False)
+    pd.DataFrame(det).to_csv(tmp_path / "det.csv", index=False)
+    return src, tmp_path / "labels.csv", tmp_path / "det.csv"
+
+
+def test_build_with_manual_anchors_fills_the_missing_tree(two_tree_source, tmp_path):
+    src, labels, det = two_tree_source
+    manual = tmp_path / "manual.csv"
+    manual.write_text("tree_id,south_frames,direction\n010122a902,1;64,1\n", encoding="utf-8")
+    out = tmp_path / "root"
+    rep = build_dataset(src, labels, out, detections_csv=det, manual_anchors_csv=manual)
+    assert rep.trees_with_views == 2 and rep.views_available == 12
+    assert validate_dataset(out).status == "VALID"
+    views = pd.read_csv(out / "metadata" / "views.csv")
+    flags = views.groupby("tree_id").image_quality_flag.first()
+    assert flags["010122a901"] == "azimuth_from_backpack_ring0"
+    assert flags["010122a902"] == "azimuth_from_manual_ring0"
+
+
+def test_review_and_pack_scripts(two_tree_source, tmp_path):
+    src, labels, det = two_tree_source
+    review = tmp_path / "review"
+    r = _run(
+        "20_photo_review_sheets.py",
+        "anchors",
+        "--src",
+        str(src),
+        "--detections",
+        str(det),
+        "--out",
+        str(review),
+    )
+    assert r.returncode == 0, r.stderr
+    template = pd.read_csv(review / "manual_anchors_template.csv", dtype=str)
+    assert list(template.tree_id) == ["010122a902"]
+    assert (review / "010122a902_frames.jpg").exists()
+    assert not (review / "010122a901_frames.jpg").exists()
+
+    filled = template.assign(south_frames="1;64", direction="1")
+    filled.to_csv(tmp_path / "manual.csv", index=False)
+    out = tmp_path / "root"
+    r = _run(
+        "15_ingest_hrdina.py",
+        "--src",
+        str(src),
+        "--labels",
+        str(labels),
+        "--detections",
+        str(det),
+        "--manual-anchors",
+        str(tmp_path / "manual.csv"),
+        "--out",
+        str(out),
+    )
+    assert r.returncode in (0, 1), r.stderr
+    summary = json.loads(r.stdout)
+    assert summary["views_by_azimuth_source"] == {
+        "azimuth_from_backpack_ring0": 6,
+        "azimuth_from_manual_ring0": 6,
+    }
+
+    r = _run(
+        "20_photo_review_sheets.py",
+        "views",
+        "--root",
+        str(out),
+        "--out",
+        str(tmp_path / "qc"),
+        "--sample",
+        "1",
+    )
+    assert r.returncode == 0, r.stderr
+    assert len(list((tmp_path / "qc").glob("*_views.jpg"))) == 1
+
+    trees = tmp_path / "trees.csv"
+    trees.write_text("tree_id\n010122a901\n010122a902\n", encoding="utf-8")
+    r = _run(
+        "21_outline_pack.py",
+        "--root",
+        str(out),
+        "--trees",
+        str(trees),
+        "--out",
+        str(tmp_path / "pack"),
+    )
+    assert r.returncode == 0, r.stderr
+    pack = pd.read_csv(tmp_path / "pack" / "pack.csv")
+    assert len(pack) == 6 and set(pack.view_slot) == {0, 2, 4}
+    assert all((tmp_path / "pack" / f).exists() for f in pack.file)
+
+    r = _run("22_dataset_counts.py", "--root", str(out))
+    assert r.returncode == 0, r.stderr
+    c = json.loads(r.stdout)
+    assert c["trees_with_6_views"] == 2 and c["usable_decayed"] == 1
+    assert "010122a90" not in r.stdout  # counts only, no tree IDs
