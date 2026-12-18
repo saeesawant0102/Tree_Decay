@@ -332,7 +332,30 @@ def before_marking_photos(src_root: Path, tree_id: str) -> list[Path]:
     """Sorted 'before sensor marking' photos of a tree (capture order)."""
     tid = _safe_tree_id(tree_id)
     photo_base = (Path(src_root) / PHOTO_DIR).resolve()
-    d = (photo_base / tid / f"{tid}{BEFORE_MARKING_SUFFIX}").resolve()
+    if not photo_base.is_dir():
+        return []
+
+    def find_directory(parent: Path, name: str) -> Path | None:
+        matches = [
+            p for p in parent.iterdir() if p.is_dir() and p.name.casefold() == name.casefold()
+        ]
+        if len(matches) > 1:
+            raise ValueError(f"Ambiguous photo directories differing only by case: {name!r}")
+        if not matches:
+            return None
+        resolved = matches[0].resolve()
+        try:
+            resolved.relative_to(photo_base)
+        except ValueError as exc:
+            raise ValueError(f"Photo path escapes {PHOTO_DIR}: {tree_id!r}") from exc
+        return resolved
+
+    tree_dir = find_directory(photo_base, tid)
+    if tree_dir is None:
+        return []
+    d = find_directory(tree_dir, f"{tid}{BEFORE_MARKING_SUFFIX}")
+    if d is None:
+        return []
     try:
         d.relative_to(photo_base)
     except ValueError as exc:

@@ -151,6 +151,40 @@ def _make_step0_synthetic_inputs(tmp_path: Path):
     return xlsx, labels_csv, ppt_csv, tmp_path / "tomo", tomo_zip
 
 
+def test_before_marking_photos_matches_tree_and_folder_case(tmp_path: Path) -> None:
+    folder = tmp_path / "01-Photo-iPhone12Pro" / "010122A901" / "010122A901_Pred"
+    folder.mkdir(parents=True)
+    image = folder / "IMG_2022_01_01-08_15_30_8590_FAKE.jpeg"
+    image.write_bytes(b"fake image")
+
+    assert before_marking_photos(tmp_path, "010122a901") == [image.resolve()]
+
+
+def test_before_marking_photos_rejects_ambiguous_case(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = tmp_path / "01-Photo-iPhone12Pro"
+    base.mkdir()
+    original_iterdir = Path.iterdir
+
+    class FakeDirectory:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def is_dir(self) -> bool:
+            return True
+
+    def ambiguous_entries(path: Path):
+        if path == base:
+            return iter([FakeDirectory("010122a901"), FakeDirectory("010122A901")])
+        return original_iterdir(path)
+
+    monkeypatch.setattr(Path, "iterdir", ambiguous_entries)
+
+    with pytest.raises(ValueError, match="Ambiguous photo directories"):
+        before_marking_photos(tmp_path, "010122a901")
+
+
 def test_path_safety_rejects_traversal(tmp_path: Path) -> None:
     (tmp_path / "01-Photo-iPhone12Pro").mkdir()
     with pytest.raises(ValueError, match="Unsafe or invalid tree_id"):
