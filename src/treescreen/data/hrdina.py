@@ -292,11 +292,11 @@ def assign_azimuths(
     *,
     near: np.ndarray | None = None,
     manual: ManualAnchors | None = None,
-    min_ring_frames: int = 25,
-    near_tol: float = 0.12,
+    min_ring_frames: int = 20,
+    near_tol: float = 0.15,
     min_half_frames: int = 8,
     max_half_frames: int = 60,
-    near_gap: int = 6,
+    near_gap: int = 8,
     far_gap: int = 10,
     **kwargs,
 ) -> RingAssignment:
@@ -311,6 +311,8 @@ def assign_azimuths(
     followed. A ring is one full turn from the first anchor of an unbroken chain.
     ``manual``: north anchors marked by a reviewer replace the detected ones ("manual").
 
+    Defaults were set on the first 111 trees (2026-12-22): the shortest real turns take
+    about 24 photos, so a "turn" under 20 photos is treated as a false pass.
     Safeguards: passes too close together are thinned (detected) or skipped (manual);
     a crossing whose sense contradicts the walking direction is ignored; a gap longer than
     ``max_half_frames`` photos per half turn breaks the chain.
