@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -333,6 +334,44 @@ def test_build_with_manual_anchors_fills_the_missing_tree(two_tree_source, tmp_p
     flags = views.groupby("tree_id").image_quality_flag.first()
     assert flags["010122a901"] == "azimuth_from_backpack_ring0"
     assert flags["010122a902"] == "azimuth_from_manual_ring0"
+
+
+def test_select_views_skips_excluded_photos():
+    _, off = orbit_offsets(27, 3, 1)
+    ra = assign_azimuths(off)
+    picks = select_views(ra.azimuth_deg, ra.ring)
+    again = select_views(ra.azimuth_deg, ra.ring, exclude={picks[0]})
+    assert again[0] is not None and again[0] != picks[0] and again[1:] == picks[1:]
+
+
+def test_build_excludes_photos_and_trees_sharing_a_photo_set(two_tree_source, tmp_path):
+    src, labels, det = two_tree_source
+    first = build_dataset(src, labels, tmp_path / "a", detections_csv=det)
+    v = pd.read_csv(tmp_path / "a" / "metadata" / "views.csv", dtype=str)
+    slot0 = v[(v.tree_id == "010122a901") & (v.view_slot == "0")].capture_timestamp_rgb.iloc[0]
+    photos = sorted((src / "01-Photo-iPhone12Pro" / "010122a901" / "010122a901_Pred").iterdir())
+    prefix = f"IMG_2022_01_01-08_{slot0[14:16]}_{slot0[17:19]}_"
+    name = next(p.name for p in photos if p.name.startswith(prefix))
+    ex = tmp_path / "exclude.csv"
+    pd.DataFrame({"tree_id": ["010122a901"], "photo": [name], "reason": ["id sheet"]}).to_csv(
+        ex, index=False
+    )
+    build_dataset(src, labels, tmp_path / "b", detections_csv=det, exclude_photos_csv=ex)
+    v2 = pd.read_csv(tmp_path / "b" / "metadata" / "views.csv", dtype=str)
+    assert first.trees_with_views == 1
+    new0 = v2[(v2.tree_id == "010122a901") & (v2.view_slot == "0")]
+    assert new0.view_available.iloc[0] == "True" and new0.capture_timestamp_rgb.iloc[0] != slot0
+
+    # a second tree whose photo folder is a copy of the first one's: neither gets views
+    pred = src / "01-Photo-iPhone12Pro"
+    shutil.rmtree(pred / "010122a902" / "010122a902_Pred")
+    shutil.copytree(
+        pred / "010122a901" / "010122a901_Pred", pred / "010122a902" / "010122a902_Pred"
+    )
+    rep = build_dataset(src, labels, tmp_path / "c", detections_csv=det)
+    v3 = pd.read_csv(tmp_path / "c" / "metadata" / "views.csv")
+    assert rep.trees_with_views == 0
+    assert set(v3.unusable_reason) == {"photos_shared_with_another_tree"}
 
 
 def test_review_and_pack_scripts(two_tree_source, tmp_path):

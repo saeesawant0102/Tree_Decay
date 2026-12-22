@@ -440,10 +440,16 @@ def select_views(
     ring_index: int = 0,
     slots_deg: tuple[float, ...] = (0, 60, 120, 180, 240, 300),
     tolerance_deg: float = 15.0,
+    exclude: set[int] | None = None,
 ) -> list[int | None]:
-    """For each nominal slot, the photo index in ``ring_index`` closest in bearing, or None."""
+    """For each nominal slot, the photo index in ``ring_index`` closest in bearing, or None.
+
+    ``exclude``: photo indices that must not be used as views (e.g. the ID-sheet photo).
+    """
     az = np.asarray(azimuth_deg, dtype=float)
     members = np.flatnonzero(np.asarray(ring) == ring_index)
+    if exclude:
+        members = np.array([m for m in members if int(m) not in exclude], dtype=int)
     out: list[int | None] = []
     for s in slots_deg:
         if members.size == 0:
@@ -676,6 +682,7 @@ def build_dataset(
     *,
     detections_csv: Path | str | None = None,
     manual_anchors_csv: Path | str | None = None,
+    exclude_photos_csv: Path | str | None = None,
     ring_index: int = 0,
     label_aggregation: str = "max",
     copy_images: bool = True,
@@ -689,6 +696,11 @@ def build_dataset(
     no azimuths can be assigned and every view is written as unavailable.
     ``manual_anchors_csv`` (see :func:`read_manual_anchors`) overrides the detected
     anchors for the trees it lists; their views are flagged ``azimuth_from_manual_...``.
+    ``exclude_photos_csv`` (columns tree_id, photo[, reason]): photos found unusable by eye
+    (e.g. the ID sheet held in front of the camera); they are never picked as views.
+    Trees whose before-marking photos are exactly the same files as another tree's get
+    no views (``photos_shared_with_another_tree``): which tree the photos show is unknown,
+    and identical images under two IDs would leak across splits.
     """
     src = Path(src_root)
     out = Path(out_root)
@@ -711,6 +723,24 @@ def build_dataset(
         else None
     )
     manual = read_manual_anchors(manual_anchors_csv) if manual_anchors_csv else {}
+    excluded: dict[str, set[str]] = {}
+    if exclude_photos_csv:
+        ex = pd.read_csv(exclude_photos_csv, dtype=str)
+        missing = {"tree_id", "photo"} - set(ex.columns)
+        if missing:
+            raise ValueError(f"{exclude_photos_csv}: missing columns {sorted(missing)}")
+        for t, ph in zip(ex.tree_id.str.strip().str.lower(), ex.photo.str.strip(), strict=True):
+            excluded.setdefault(t, set()).add(ph)
+    photo_sets: dict[str, tuple[str, ...]] = {}
+    for t in info["tree_id"]:
+        if _TREE_ID.match(t):
+            names = tuple(p.name for p in before_marking_photos(src, t))
+            if names:
+                photo_sets[t] = names
+    set_count: dict[tuple[str, ...], int] = {}
+    for names in photo_sets.values():
+        set_count[names] = set_count.get(names, 0) + 1
+    shared_ids = {t for t, names in photo_sets.items() if set_count[names] > 1}
 
     trees_rows, views_rows, tomo_rows = [], [], []
     for _, r in info.iterrows():
@@ -745,8 +775,12 @@ def build_dataset(
         photos = before_marking_photos(src, tid)
         picks: list[int | None] = [None] * len(slots_deg)
         az = np.array([])
+        unusable = None
         if not photos:
             notes.append("no before-marking photos")
+        elif tid in shared_ids:
+            notes.append("before-marking photos identical to another tree's: no views")
+            unusable = "photos_shared_with_another_tree"
         elif dets is None and tid not in manual:
             notes.append("no backpack detections supplied")
         else:
@@ -774,8 +808,16 @@ def build_dataset(
             method = ra.method
             notes += ra.notes
             az = ra.azimuth_deg
+            skip = {i for i, p in enumerate(photos) if p.name in excluded.get(tid, set())}
+            if skip:
+                notes.append(f"{len(skip)} photo(s) excluded by the reviewer")
             picks = select_views(
-                az, ra.ring, ring_index=ring_index, slots_deg=slots_deg, tolerance_deg=tolerance_deg
+                az,
+                ra.ring,
+                ring_index=ring_index,
+                slots_deg=slots_deg,
+                tolerance_deg=tolerance_deg,
+                exclude=skip,
             )
             if ra.ring.max() < ring_index:
                 notes.append(f"ring {ring_index} not available")
@@ -797,7 +839,9 @@ def build_dataset(
                 "schema_version": SCHEMA_VERSION,
             }
             if idx is None:
-                row["unusable_reason"] = "no_photo_within_tolerance" if photos else "no_photos"
+                row["unusable_reason"] = unusable or (
+                    "no_photo_within_tolerance" if photos else "no_photos"
+                )
             else:
                 photo = photos[idx]
                 rel = Path("raw/rgb") / tid / session / f"{vid}{photo.suffix.lower()}"

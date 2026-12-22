@@ -33,6 +33,11 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="reviewed north anchors (scripts/20_photo_review_sheets.py writes the template)",
     )
+    ap.add_argument(
+        "--exclude-photos",
+        type=Path,
+        help="CSV tree_id,photo[,reason]: photos never to use as views (e.g. the ID sheet)",
+    )
     ap.add_argument("--ring", type=int, default=0, help="which photo ring to take views from")
     ap.add_argument("--label-aggregation", choices=["max", "near_1.3m"], default="max")
     ap.add_argument("--link-images", action="store_true", help="symlink instead of copying")
@@ -48,6 +53,7 @@ def main(argv: list[str] | None = None) -> int:
             args.out,
             detections_csv=args.detections,
             manual_anchors_csv=args.manual_anchors,
+            exclude_photos_csv=args.exclude_photos,
             ring_index=args.ring,
             label_aggregation=args.label_aggregation,
             copy_images=not args.link_images,
