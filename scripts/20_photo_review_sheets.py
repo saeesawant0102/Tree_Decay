@@ -71,8 +71,14 @@ def tree_sheet(
     anchors: list[int],
     near: np.ndarray | None = None,
     cols: int = 10,
+    kinds: list[str] | None = None,
 ) -> Image.Image:
-    """Grid of all frames with frame numbers and backpack marks."""
+    """Grid of all frames with frame numbers and backpack marks.
+
+    Red tick = bag in front of the camera, blue = bag behind or beside the trunk. Framed
+    cells are detected passes: N = camera due north, S = due south.
+    """
+    kind_of = dict(zip(anchors, kinds or ["?"] * len(anchors), strict=False))
     with ThreadPoolExecutor(max_workers=8) as pool:  # network drives are slow per file
         thumbs = list(pool.map(thumbnail, photos))
     cell_h = max(t.height for t in thumbs) + LABEL_H
@@ -90,11 +96,11 @@ def tree_sheet(
             bx = x + int((0.5 + off) * THUMB_W)
             colour = "red" if is_near else "blue"
             draw.line([(bx, y + LABEL_H), (bx, y + LABEL_H + 14)], fill=colour, width=3)
-        if i in anchors:
+        if i in kind_of:
             draw.rectangle(
                 [x, y + LABEL_H, x + THUMB_W - 1, y + cell_h - 1], outline="red", width=4
             )
-            label += "  ANCHOR"
+            label += f"  {kind_of[i]}-PASS"
         draw.text((x + 3, y + 3), label, fill="black")
     return sheet
 
@@ -128,7 +134,7 @@ def run_anchors(args: argparse.Namespace) -> int:
         resolved = bool((ra.ring == 0).any())
         if resolved and not args.all:
             continue
-        sheet = tree_sheet(photos, off, ra.anchors, near)
+        sheet = tree_sheet(photos, off, ra.anchors, near, kinds=ra.anchor_kinds)
         sheet.save(args.out / f"{tid}_frames.jpg", quality=85)
         if not resolved:
             template.append(
@@ -138,7 +144,9 @@ def run_anchors(args: argparse.Namespace) -> int:
                     "direction": "",
                     "reviewer": "",
                     "note": "; ".join(ra.notes),
-                    "detected_anchors": ";".join(str(a) for a in ra.anchors),
+                    "detected_anchors": ";".join(
+                        f"{k}{a}" for a, k in zip(ra.anchors, ra.anchor_kinds, strict=False)
+                    ),
                     "n_photos": len(photos),
                 }
             )

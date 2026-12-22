@@ -14,9 +14,11 @@ import pytest
 from PIL import Image
 
 from treescreen.data.hrdina import (
+    NEAR_BAG_MIN_Y,
     ManualAnchors,
     assign_azimuths,
     build_dataset,
+    pass_candidates,
     read_manual_anchors,
     select_views,
     thin_anchors,
@@ -56,6 +58,106 @@ def near_bag(n_per_ring: int, rings: int, direction: int, start_deg: float = 0.0
     return bearing, off, near
 
 
+def walk_around(
+    steps_deg: np.ndarray,
+    *,
+    r_cam: float = 3.0,
+    r_bag: float = 1.4,
+    trunk_r: float = 0.3,
+    cam_h: float = 1.5,
+    hfov: float = 45.0,
+    vfov: float = 70.0,
+    pitch: float = 10.0,
+    start_deg: float = 20.0,
+):
+    """Bag offsets and box heights seen by a camera walking round a trunk, aimed at it.
+
+    Bag on the ground ``r_bag`` north of the trunk. Offset = horizontal angle from the trunk
+    / ``hfov``; box_y from the depth of the bag (camera at ``cam_h``, tilted ``pitch`` deg
+    down). With the defaults the box heights match the photos: about 0.95 at north, 0.6 at
+    south, 0.7-0.8 at the sides. Hidden
+    when outside the photo, below its bottom edge, or behind the trunk.
+    """
+    bearing = start_deg + np.concatenate([[0.0], np.cumsum(steps_deg)])
+    th = np.radians(bearing)
+    cam = np.stack([r_cam * np.sin(th), r_cam * np.cos(th)], axis=1)
+    fwd = -cam / r_cam
+    right = np.stack([fwd[:, 1], -fwd[:, 0]], axis=1)
+    v = np.array([0.0, r_bag]) - cam
+    depth = (v * fwd).sum(1)
+    alpha = np.degrees(np.arctan2((v * right).sum(1), depth))
+    off = alpha / hfov
+    box_y = 0.5 + (np.degrees(np.arctan2(cam_h, depth)) - pitch) / vfov
+    hidden = (np.abs(off) > 0.5) | (box_y > 1.0)
+    hidden |= (depth > r_cam) & (np.abs(alpha) < np.degrees(np.arctan2(trunk_r, r_cam)))
+    off = np.where(hidden, np.nan, off)
+    return bearing % 360.0, off, np.where(hidden, np.nan, box_y)
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_walk_with_changing_speed_and_hidden_passes(direction, seed):
+    """Realistic geometry: north passes partly below the frame, south passes behind the
+    trunk, walking speed varying 2x, 25 % missed detections."""
+    rng = np.random.default_rng(seed)
+    speed = np.interp(np.arange(100), [0, 40, 70, 99], [9.0, 7.0, 15.0, 12.0])
+    truth, off, box_y = walk_around(direction * speed[:99])
+    off[rng.random(off.size) < 0.25] = np.nan
+    near = np.isfinite(box_y) & (box_y >= NEAR_BAG_MIN_Y)
+    ra = assign_azimuths(off, near=near)
+    assert ra.method == "backpack" and ra.direction == direction
+    assert set(ra.anchor_kinds) == {"N", "S"}
+    m = ra.ring == 0
+    assert m.sum() >= 25
+    err = np.abs((ra.azimuth_deg[m] - truth[m] + 180) % 360 - 180)
+    assert err.max() < 30.0 and np.median(err) < 12.0
+    assert all(p is not None for p in select_views(ra.azimuth_deg, ra.ring))
+
+
+def test_crossings_are_interpolated_and_carry_their_sense():
+    off = np.full(30, np.nan)
+    off[[3, 7]] = [0.30, -0.10]  # hidden at the pass, crossing right to left
+    off[[20, 21]] = [-0.05, 0.02]  # centred and crossing: one pass
+    cands = pass_candidates(off, kind="S", center_tol=0.08, max_gap=10)
+    assert [round(c.frame, 2) for c in cands] == [6.0, 20.71]
+    assert [c.sense for c in cands] == [-1, 1]
+    assert pass_candidates(off, kind="S", center_tol=0.08, max_gap=3)[0].frame == 20.0 + 5 / 7
+
+
+def test_two_south_passes_without_the_north_between_make_one_turn():
+    off = np.full(70, np.nan)
+    off[[8, 10]] = [0.2, -0.2]  # south at 9, falling: clockwise
+    off[[48, 50]] = [0.2, -0.2]  # south at 49 (north pass not seen)
+    ra = assign_azimuths(off)
+    assert ra.anchor_kinds == ["S", "S"] and ra.direction == 1
+    assert (ra.ring[9:49] == 0).all() and ra.ring[8] == -1 and ra.ring[49] == -1
+    assert ra.azimuth_deg[29] == pytest.approx(0.0)  # half way = north
+
+
+def test_pass_against_the_walking_direction_is_ignored():
+    off = np.full(80, np.nan)
+    near = np.zeros(80, dtype=bool)
+    for f in (5, 45):  # north crossings left to right: clockwise
+        off[[f - 1, f + 1]] = [-0.2, 0.2]
+        near[[f - 1, f + 1]] = True
+    off[[24, 26]] = [0.2, -0.2]  # south, consistent
+    off[[36, 38]] = [-0.2, 0.2]  # a 'south' crossing the wrong way: spurious
+    ra = assign_azimuths(off, near=near)
+    assert ra.direction == 1 and ra.anchor_kinds == ["N", "S", "N"]
+    assert any("against the walking direction" in n for n in ra.notes)
+    assert (ra.ring[5:45] == 0).all()
+    assert ra.azimuth_deg[25] == pytest.approx(180.0)
+
+
+def test_too_long_gap_breaks_the_chain():
+    off = np.full(200, np.nan)
+    off[[9, 11]] = [0.2, -0.2]
+    off[[189, 191]] = [0.2, -0.2]  # 180 photos for one turn: not credible
+    ra = assign_azimuths(off)
+    assert (ra.ring == -1).all()
+    assert any("too long" in n for n in ra.notes)
+
+
 def test_thin_anchors_keeps_the_more_centred_of_a_close_pair():
     off = np.full(80, np.nan)
     off[[1, 22, 78]] = [0.05, 0.01, 0.02]
@@ -67,6 +169,7 @@ def test_false_close_anchor_no_longer_makes_a_short_ring():
     _, off = orbit_offsets(40, 2, 1, start_deg=180.0)
     off[12] = 0.03  # a spurious centred detection 12 frames after the real anchor
     ra = assign_azimuths(off)
+    assert 12 not in ra.anchors
     spacing = np.diff(ra.anchors)
     assert (spacing >= 25).all()
     assert ra.method == "backpack"
@@ -76,7 +179,8 @@ def test_false_close_anchor_no_longer_makes_a_short_ring():
 def test_north_passes_of_a_bag_in_front_give_the_ring(direction):
     truth, off, near = near_bag(50, 2, direction)
     ra = assign_azimuths(off, near=near)
-    assert ra.method == "backpack_north" and ra.anchors == [0, 50, 100]
+    assert ra.method == "backpack" and ra.anchors == [0, 50, 100]
+    assert ra.anchor_kinds == ["N", "N", "N"]
     assert ra.direction == direction
     m = ra.ring >= 0
     err = np.abs((ra.azimuth_deg[m] - truth[m] + 180) % 360 - 180)
@@ -89,7 +193,7 @@ def test_bag_in_front_is_not_mistaken_for_a_south_pass():
     truth, off, near = near_bag(50, 2, 1)
     wrong = assign_azimuths(off)
     right = assign_azimuths(off, near=near)
-    assert wrong.method == "backpack" and wrong.azimuth_deg[0] == pytest.approx(180.0)
+    assert wrong.anchor_kinds[0] == "S" and wrong.azimuth_deg[0] == pytest.approx(180.0)
     assert right.azimuth_deg[0] == pytest.approx(0.0)
 
 
@@ -97,6 +201,7 @@ def test_far_passes_still_used_when_there_are_no_north_anchors():
     _, off = orbit_offsets(27, 3, 1)
     ra = assign_azimuths(off, near=np.zeros(off.size, dtype=bool))
     assert ra.method == "backpack" and len(ra.anchors) >= 3 and ra.direction == 1
+    assert set(ra.anchor_kinds) == {"S"}
 
 
 @pytest.mark.parametrize("direction", [1, -1])

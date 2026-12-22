@@ -7,12 +7,15 @@ ArborSonic 3D acoustic tomography, no thermal images.
 What this module decides, and why (all PROVISIONAL, see docs/datasets/hrdina_aidecay.md):
 
 * View azimuth = camera bearing from the tree (Phase 2 convention). The README of the
-  source says a black backpack always lies NORTH of the tree. A frame in which the
-  backpack sits right behind the trunk was therefore taken from the SOUTH (azimuth 180).
-  Such "anchor" frames split the continuous photo spiral into rings. Inside a ring the
-  photographer walks at roughly constant angular speed, so azimuths are interpolated.
-* Walking direction: right after an anchor, if the backpack drifts LEFT of the trunk the
-  camera bearing is increasing (clockwise seen from above); drifting right = decreasing.
+  source says a black backpack always lies NORTH of the tree. Where the bag is centred
+  right in front of the camera (bottom of the photo) the camera is due NORTH; where it is
+  centred behind the trunk the camera is due SOUTH. These passes ("anchors", often seen
+  only as the bag crossing from one side to the other) split the photo spiral into turns;
+  bearings are interpolated between consecutive anchors, so changes of walking speed
+  between anchors are followed. North passes are more precise (the bag moves fast across
+  the photo there); south passes are slower and less precise.
+* Walking direction (clockwise = bearing increasing): the bag in front crosses from LEFT
+  to RIGHT at north, the bag behind the trunk crosses from RIGHT to LEFT at south.
 * Labels: ``compromised_pct`` = ArborSonic defect area (%). Source per tree is either an
   official ArborSonic protocol or our calibrated colour measurement of the stored
   tomogram images (``label_source`` column of the labels table). Default aggregation
@@ -90,7 +93,8 @@ class RingAssignment:
     anchors: list[int]
     direction: int  # +1 bearing increases (clockwise), -1 decreases, 0 unknown
     notes: list[str] = field(default_factory=list)
-    method: str = "backpack"  # "backpack_north", "backpack" (south, behind trunk), "manual"
+    method: str = "backpack"  # "backpack" (detected north and south passes) or "manual"
+    anchor_kinds: list[str] = field(default_factory=list)  # "N" / "S" per anchor
 
 
 @dataclass
@@ -175,14 +179,15 @@ def walking_direction(offset: np.ndarray, anchors: list[int], *, window: int = 4
     off = np.asarray(offset, dtype=float)
     vote = 0.0
     for a in anchors:
+        ref = off[a] if 0 <= a < off.size and np.isfinite(off[a]) else 0.0  # hidden: ~centred
         after = off[a + 1 : a + 1 + window]
         before = off[max(0, a - window) : a]
         after = after[np.isfinite(after)]
         before = before[np.isfinite(before)]
         if after.size:
-            vote += -np.sign(np.mean(after - off[a]))
+            vote += -np.sign(np.mean(after - ref))
         if before.size:
-            vote += np.sign(np.mean(before - off[a]))
+            vote += np.sign(np.mean(before - ref))
     return int(np.sign(vote))
 
 
@@ -205,25 +210,110 @@ def thin_anchors(anchors: list[int], offset: np.ndarray, min_ring_frames: int) -
     return kept
 
 
+@dataclass
+class PassAnchor:
+    """A frame (fractional for a crossing) where the camera passed due north or south."""
+
+    frame: float
+    kind: str  # "N": bag in front of the camera centred; "S": bag behind the trunk centred
+    sense: int  # +1 offset rises through zero (- to +), -1 falls, 0 only a centred point
+    quality: float  # lower is better: crossings (gap/100) beat centred points (1 + |offset|)
+
+
+def pass_candidates(
+    offset: np.ndarray,
+    *,
+    kind: str,
+    center_tol: float,
+    max_gap: int,
+    cross_max: float = 0.45,
+    min_separation: int = 10,
+) -> list[PassAnchor]:
+    """North or south passes in one track of bag offsets (NaN = no detection in that track).
+
+    A pass is either a centred detection (``|offset| <= center_tol``) or a zero crossing
+    between two detections at most ``max_gap`` frames apart (the bag is often hidden right
+    at the pass: below the frame at north, behind the trunk at south); the crossing frame is
+    interpolated. Candidates closer than ``min_separation`` frames are one pass; the best is
+    kept. A pass whose crossings disagree in sense (jitter around zero) gets sense 0.
+    """
+    off = np.asarray(offset, dtype=float)
+    idx = np.flatnonzero(np.isfinite(off))
+    cands = [
+        PassAnchor(float(i), kind, 0, 1.0 + abs(off[i])) for i in idx if abs(off[i]) <= center_tol
+    ]
+    for i, j in zip(idx[:-1], idx[1:], strict=True):
+        a, b = off[i], off[j]
+        if j - i <= max_gap and a * b < 0 and max(abs(a), abs(b)) <= cross_max:
+            frame = i + (j - i) * abs(a) / (abs(a) + abs(b))
+            cands.append(PassAnchor(float(frame), kind, int(np.sign(b - a)), (j - i) / 100.0))
+    cands.sort(key=lambda c: c.frame)
+    groups: list[list[PassAnchor]] = []
+    for c in cands:
+        if groups and c.frame - groups[-1][-1].frame < min_separation:
+            groups[-1].append(c)
+        else:
+            groups.append([c])
+    out = []
+    for g in groups:
+        best = min(g, key=lambda c: c.quality)
+        senses = {c.sense for c in g if c.sense}
+        if len(senses) > 1:
+            best = PassAnchor(best.frame, best.kind, 0, best.quality)
+        out.append(best)
+    return out
+
+
+def _expected_sense(kind: str, direction: int) -> int:
+    # clockwise (+1): the bag in front crosses from left to right at north (rising offset),
+    # the bag behind the trunk crosses from right to left at south (falling offset)
+    return direction if kind == "N" else -direction
+
+
+def _drop_close(anchors: list[PassAnchor], min_ring_frames: int, min_half_frames: int):
+    """Of two passes too close to be real (same kind < a turn, other kind < half a turn),
+    drop the weaker one; repeat until none are left."""
+    out = sorted(anchors, key=lambda a: a.frame)
+    changed = True
+    while changed:
+        changed = False
+        for k in range(len(out) - 1):
+            a, b = out[k], out[k + 1]
+            limit = min_ring_frames if a.kind == b.kind else min_half_frames
+            if b.frame - a.frame < limit:
+                out.pop(k + 1 if b.quality >= a.quality else k)
+                changed = True
+                break
+    return out
+
+
 def assign_azimuths(
     offset: np.ndarray,
     *,
     near: np.ndarray | None = None,
     manual: ManualAnchors | None = None,
     min_ring_frames: int = 25,
-    near_tol: float = 0.10,
+    near_tol: float = 0.12,
+    min_half_frames: int = 8,
+    max_half_frames: int = 60,
+    near_gap: int = 6,
+    far_gap: int = 10,
     **kwargs,
 ) -> RingAssignment:
     """Give each photo a camera bearing from backpack offsets (see module docstring).
 
     ``near``: per photo, True when the detected bag lies in front of the camera (box centre
-    in the bottom of the photo, see ``NEAR_BAG_MIN_Y``). The bag is then centred when the
-    camera is due north, and these north passes are the most reliable anchors, because
-    behind the trunk the bag is mostly hidden. Rings run north to north (method
-    ``backpack_north``); without two north anchors the far (behind-the-trunk, south)
-    passes are used as before (method ``backpack``).
+    in the bottom of the photo, see ``NEAR_BAG_MIN_Y``). Its centred passes are NORTH
+    passes; centred passes of the other (far) detections are SOUTH passes, where the bag
+    sits behind the trunk. Both kinds are anchors: bearings are interpolated between
+    consecutive anchors (180 deg between a north and a south pass, 360 deg between two of
+    the same kind, whose opposite pass was not seen), so changes in walking speed are
+    followed. A ring is one full turn from the first anchor of an unbroken chain.
     ``manual``: north anchors marked by a reviewer replace the detected ones ("manual").
-    Detected anchors closer than ``min_ring_frames`` photos are thinned first.
+
+    Safeguards: passes too close together are thinned (detected) or skipped (manual);
+    a crossing whose sense contradicts the walking direction is ignored; a gap longer than
+    ``max_half_frames`` photos per half turn breaks the chain.
     """
     off = np.asarray(offset, dtype=float)
     n = off.size
@@ -234,52 +324,111 @@ def assign_azimuths(
     near_mask = np.zeros(n, dtype=bool) if near is None else np.asarray(near, dtype=bool)
     near_off = np.where(near_mask, off, np.nan)
     far_off = np.where(near_mask, np.nan, off)
+    min_sep = kwargs.get("min_separation", 10)
+
     if manual is not None:
-        method, start = "manual", NORTH_DEG
-        anchors = [a for a in manual.north_frames if a < n]
-        if len(anchors) < len(manual.north_frames):
+        method = "manual"
+        frames = sorted(a for a in manual.north_frames if a < n)
+        if len(frames) < len(manual.north_frames):
             notes.append("manual anchor beyond the last photo ignored")
         if not manual.north_frames:
             notes.append("manual review: no reliable ring")
-        direction = manual.direction or -walking_direction(near_off, anchors, window=window)
+        anchors = [PassAnchor(float(a), "N", 0, 0.0) for a in frames]
     else:
-        anchors = thin_anchors(
-            find_anchors(near_off, center_tol=near_tol), near_off, min_ring_frames
+        method = "backpack"
+        anchors = pass_candidates(
+            near_off, kind="N", center_tol=near_tol, max_gap=near_gap, min_separation=min_sep
+        ) + pass_candidates(
+            far_off,
+            kind="S",
+            center_tol=kwargs.get("center_tol", 0.08),
+            max_gap=far_gap,
+            min_separation=min_sep,
         )
-        method, start = "backpack_north", NORTH_DEG
-        if len(anchors) < 2:
-            anchors = thin_anchors(
-                find_anchors(
-                    far_off,
-                    **{k: v for k, v in kwargs.items() if k in ("center_tol", "min_separation")},
-                ),
-                far_off,
-                min_ring_frames,
-            )
-            method, start = "backpack", SOUTH_DEG
-        direction = 0
-        if len(anchors) >= 2:
-            if method == "backpack_north":
-                # a bag in front of the camera drifts the opposite way to one behind the trunk
-                direction = -walking_direction(near_off, anchors, window=window)
-            else:
-                direction = walking_direction(far_off, anchors, window=window)
+        anchors = sorted(anchors, key=lambda a: a.frame)
+
+    def result(direction: int, used: list[PassAnchor]) -> RingAssignment:
+        return RingAssignment(
+            az,
+            ring,
+            [int(round(a.frame)) for a in used],
+            direction,
+            notes,
+            method,
+            [a.kind for a in used],
+        )
+
     if len(anchors) < 2:
         notes.append(f"only {len(anchors)} anchor(s): no complete ring")
-        return RingAssignment(az, ring, anchors, 0, notes, method)
+        return result(0, anchors)
+
+    # walking direction: crossings vote twice, drift after/before a centred pass once
+    vote = 0.0
+    for a in anchors:
+        if a.sense:
+            vote += 2 * (a.sense if a.kind == "N" else -a.sense)
+        else:
+            f = int(round(a.frame))
+            if a.kind == "N":
+                vote -= walking_direction(near_off, [f], window=window)
+            else:
+                vote += walking_direction(far_off, [f], window=window)
+    direction = manual.direction if manual is not None and manual.direction else int(np.sign(vote))
     if direction == 0:
         notes.append("walking direction unclear")
-        return RingAssignment(az, ring, anchors, 0, notes, method)
-    k = 0
+        return result(0, anchors)
+
+    bad = [a for a in anchors if a.sense and a.sense != _expected_sense(a.kind, direction)]
+    if bad:
+        notes.append(
+            "ignored passes against the walking direction at frame(s) "
+            + ", ".join(str(int(round(a.frame))) for a in bad)
+        )
+        anchors = [a for a in anchors if a not in bad]
+    if manual is None:
+        anchors = _drop_close(anchors, min_ring_frames, min_half_frames)
+    if len(anchors) < 2:
+        notes.append(f"only {len(anchors)} anchor(s): no complete ring")
+        return result(direction, anchors)
+
+    # split into chains of plausible consecutive steps, then cut each chain into full turns
+    chains: list[list[tuple[PassAnchor, float]]] = [[(anchors[0], 0.0)]]
     for a, b in zip(anchors[:-1], anchors[1:], strict=True):
-        if b - a < min_ring_frames:
-            notes.append(f"ring {a}-{b} shorter than {min_ring_frames} photos skipped")
+        step = 360.0 if a.kind == b.kind else 180.0
+        frames = b.frame - a.frame
+        short = frames < (min_ring_frames if a.kind == b.kind else min_half_frames)
+        long = frames > max_half_frames * step / 180.0
+        if short or long:
+            ia, ib = int(round(a.frame)), int(round(b.frame))
+            notes.append(
+                f"ring {ia}-{ib} shorter than {min_ring_frames} photos skipped"
+                if short
+                else f"gap {ia}-{ib} too long for one turn: chain broken"
+            )
+            chains.append([(b, 0.0)])
+        else:
+            chains[-1].append((b, chains[-1][-1][1] + step))
+    k = 0
+    idx_all = np.arange(n, dtype=float)
+    for chain in chains:
+        if len(chain) < 2:
             continue
-        idx = np.arange(a, b)
-        az[idx] = (start + direction * 360.0 * (idx - a) / (b - a)) % 360.0
-        ring[idx] = k
-        k += 1
-    return RingAssignment(az, ring, anchors, direction, notes, method)
+        frames = np.array([a.frame for a, _ in chain])
+        turns = np.array([u for _, u in chain])
+        full = int(turns[-1] // 360.0)
+        if full == 0:
+            continue
+        inside = (idx_all >= frames[0]) & (idx_all <= frames[-1])
+        u = np.interp(idx_all[inside], frames, turns)
+        keep = u < 360.0 * full
+        sel = np.flatnonzero(inside)[keep]
+        start = NORTH_DEG if chain[0][0].kind == "N" else SOUTH_DEG
+        az[sel] = (start + direction * u[keep]) % 360.0
+        ring[sel] = k + (u[keep] // 360.0).astype(int)
+        k += full
+    if k == 0:
+        notes.append("anchors cover less than one full turn: no complete ring")
+    return result(direction, anchors)
 
 
 def select_views(
