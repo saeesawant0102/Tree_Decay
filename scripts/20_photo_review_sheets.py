@@ -26,6 +26,7 @@ import argparse
 import csv
 import random
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -67,7 +68,8 @@ def tree_sheet(
     photos: list[Path], offsets: np.ndarray, anchors: list[int], cols: int = 10
 ) -> Image.Image:
     """Grid of all frames with frame numbers and backpack marks."""
-    thumbs = [thumbnail(p) for p in photos]
+    with ThreadPoolExecutor(max_workers=8) as pool:  # network drives are slow per file
+        thumbs = list(pool.map(thumbnail, photos))
     cell_h = max(t.height for t in thumbs) + LABEL_H
     rows = (len(thumbs) + cols - 1) // cols
     sheet = Image.new("RGB", (cols * THUMB_W, rows * cell_h), "white")

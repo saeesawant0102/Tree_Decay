@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BACKPACK_CLASS = 24  # COCO
@@ -51,11 +52,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--imgsz", type=int, default=1280)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--device", default=None, help="e.g. 0 for the first GPU, cpu")
+    ap.add_argument(
+        "--workers", type=int, default=8, help="threads reading photos (slow network drives)"
+    )
     ap.add_argument("--trees", nargs="*", help="only these tree IDs")
     ap.add_argument("--resume", action="store_true", help="skip trees already in --out")
     args = ap.parse_args(argv)
 
     try:
+        import cv2
         from ultralytics import YOLO
     except ImportError:
         print("ultralytics is not installed: pip install ultralytics", file=sys.stderr)
@@ -81,6 +86,12 @@ def main(argv: list[str] | None = None) -> int:
         else sorted(p.name.lower() for p in photo_root.iterdir() if p.is_dir())
     )
     model = YOLO(args.model)
+    reader = ThreadPoolExecutor(max_workers=max(1, args.workers))
+    prefetch = ThreadPoolExecutor(max_workers=1)
+
+    def load(batch: list[Path]) -> list:
+        return list(reader.map(lambda p: cv2.imread(str(p)), batch))  # BGR, EXIF-rotated
+
     args.out.parent.mkdir(parents=True, exist_ok=True)
     new_file = not args.out.exists() or args.out.stat().st_size == 0
     n_photos = n_found = 0
@@ -93,24 +104,37 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             photos = before_marking_photos(args.src, tid)
             rows = []
-            for i in range(0, len(photos), args.batch):
-                batch = photos[i : i + args.batch]
-                results = model.predict(
-                    [str(p) for p in batch],
-                    classes=[BACKPACK_CLASS],
-                    conf=args.conf,
-                    imgsz=args.imgsz,
-                    device=args.device,
-                    verbose=False,
+            batches = [photos[i : i + args.batch] for i in range(0, len(photos), args.batch)]
+            pending = prefetch.submit(load, batches[0]) if batches else None
+            for k, batch in enumerate(batches):
+                images = pending.result()
+                if k + 1 < len(batches):
+                    pending = prefetch.submit(load, batches[k + 1])
+                ok = [j for j, im in enumerate(images) if im is not None]
+                results = iter(
+                    model.predict(
+                        [images[j] for j in ok],
+                        classes=[BACKPACK_CLASS],
+                        conf=args.conf,
+                        imgsz=args.imgsz,
+                        device=args.device,
+                        verbose=False,
+                    )
+                    if ok
+                    else []
                 )
-                for p, res in zip(batch, results, strict=True):
+                for j, p in enumerate(batch):
+                    if j not in ok:
+                        rows.append([tid, p.name, "", "", ""])
+                        continue
+                    res = next(results)
                     width = res.orig_shape[1]
                     offset = conf = ""
                     if res.boxes is not None and len(res.boxes):
-                        j = int(res.boxes.conf.argmax())
-                        x0, _, x1, _ = res.boxes.xyxy[j].tolist()
+                        best = int(res.boxes.conf.argmax())
+                        x0, _, x1, _ = res.boxes.xyxy[best].tolist()
                         offset = f"{((x0 + x1) / 2) / width - 0.5:.4f}"
-                        conf = f"{float(res.boxes.conf[j]):.3f}"
+                        conf = f"{float(res.boxes.conf[best]):.3f}"
                         n_found += 1
                     rows.append([tid, p.name, offset, conf, width])
             w.writerows(rows)
