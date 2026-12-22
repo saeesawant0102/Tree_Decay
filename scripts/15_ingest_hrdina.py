@@ -31,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--manual-anchors",
         type=Path,
-        help="reviewed south anchors (scripts/20_photo_review_sheets.py writes the template)",
+        help="reviewed north anchors (scripts/20_photo_review_sheets.py writes the template)",
     )
     ap.add_argument("--ring", type=int, default=0, help="which photo ring to take views from")
     ap.add_argument("--label-aggregation", choices=["max", "near_1.3m"], default="max")

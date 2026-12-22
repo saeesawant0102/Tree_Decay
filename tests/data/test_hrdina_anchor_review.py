@@ -42,6 +42,20 @@ def _run(script: str, *args: str) -> subprocess.CompletedProcess:
 # --------------------------------------------------------------------- ring helpers --
 
 
+def near_bag(n_per_ring: int, rings: int, direction: int, start_deg: float = 0.0):
+    """Offsets of a bag lying north of the trunk, seen only while in front of the camera.
+
+    Within 60 deg of north the bag is at the bottom of the photo; after a north pass it
+    drifts RIGHT when the bearing increases (the opposite of a bag behind the trunk).
+    """
+    n = n_per_ring * rings + 1
+    bearing = (start_deg + direction * 360.0 * np.arange(n) / n_per_ring) % 360.0
+    rel = (bearing + 180.0) % 360.0 - 180.0  # -180..180, 0 = north
+    off = np.where(np.abs(rel) <= 60.0, 0.45 * np.sin(np.radians(rel)), np.nan)
+    near = np.isfinite(off)
+    return bearing, off, near
+
+
 def test_thin_anchors_keeps_the_more_centred_of_a_close_pair():
     off = np.full(80, np.nan)
     off[[1, 22, 78]] = [0.05, 0.01, 0.02]
@@ -59,22 +73,51 @@ def test_false_close_anchor_no_longer_makes_a_short_ring():
 
 
 @pytest.mark.parametrize("direction", [1, -1])
+def test_north_passes_of_a_bag_in_front_give_the_ring(direction):
+    truth, off, near = near_bag(50, 2, direction)
+    ra = assign_azimuths(off, near=near)
+    assert ra.method == "backpack_north" and ra.anchors == [0, 50, 100]
+    assert ra.direction == direction
+    m = ra.ring >= 0
+    err = np.abs((ra.azimuth_deg[m] - truth[m] + 180) % 360 - 180)
+    assert err.max() < 1e-6
+    assert all(p is not None for p in select_views(ra.azimuth_deg, ra.ring))
+
+
+def test_bag_in_front_is_not_mistaken_for_a_south_pass():
+    """Without the near flag a north pass looks like a south pass (the old error)."""
+    truth, off, near = near_bag(50, 2, 1)
+    wrong = assign_azimuths(off)
+    right = assign_azimuths(off, near=near)
+    assert wrong.method == "backpack" and wrong.azimuth_deg[0] == pytest.approx(180.0)
+    assert right.azimuth_deg[0] == pytest.approx(0.0)
+
+
+def test_far_passes_still_used_when_there_are_no_north_anchors():
+    _, off = orbit_offsets(27, 3, 1)
+    ra = assign_azimuths(off, near=np.zeros(off.size, dtype=bool))
+    assert ra.method == "backpack" and len(ra.anchors) >= 3 and ra.direction == 1
+
+
+@pytest.mark.parametrize("direction", [1, -1])
 def test_manual_anchors_build_a_ring_without_detections(direction):
     off = np.full(70, np.nan)
     ra = assign_azimuths(off, manual=ManualAnchors([1, 64], direction))
     assert ra.method == "manual" and ra.direction == direction
     assert (ra.ring[1:64] == 0).all() and (ra.ring[64:] == -1).all() and ra.ring[0] == -1
-    assert ra.azimuth_deg[1] == pytest.approx(180.0)
+    assert ra.azimuth_deg[1] == pytest.approx(0.0)
     quarter = 1 + round(63 / 4)
-    expected = (180.0 + direction * 360.0 * (quarter - 1) / 63) % 360
+    expected = (direction * 360.0 * (quarter - 1) / 63) % 360
     assert ra.azimuth_deg[quarter] == pytest.approx(expected)
     assert all(p is not None for p in select_views(ra.azimuth_deg, ra.ring))
 
 
-def test_manual_direction_falls_back_to_detections():
-    _, off = orbit_offsets(30, 2, -1, start_deg=180.0)
-    ra = assign_azimuths(off, manual=ManualAnchors([0, 30], 0))
+def test_manual_direction_falls_back_to_the_bag_in_front():
+    _, off, near = near_bag(30, 2, -1)
+    ra = assign_azimuths(off, near=near, manual=ManualAnchors([0, 30], 0))
     assert ra.direction == -1 and ra.method == "manual"
+    ra2 = assign_azimuths(np.full(61, np.nan), manual=ManualAnchors([0, 30], 0))
+    assert ra2.direction == 0 and "walking direction unclear" in ra2.notes
 
 
 def test_manual_none_records_no_ring():
@@ -96,7 +139,7 @@ def test_manual_short_ring_is_skipped():
 def test_read_manual_anchors(tmp_path):
     p = tmp_path / "m.csv"
     p.write_text(
-        "tree_id,south_frames,direction,reviewer,note\n"
+        "tree_id,north_frames,direction,reviewer,note\n"
         "010122A901,64;1,-1,tk,ok\n"
         "010122a902,none,,tk,bag never visible\n"
         "020122a903,,,,\n",
@@ -105,7 +148,7 @@ def test_read_manual_anchors(tmp_path):
     m = read_manual_anchors(p)
     assert set(m) == {"010122a901", "010122a902"}
     assert m["010122a901"] == ManualAnchors([1, 64], -1, "ok")
-    assert m["010122a902"].south_frames == []
+    assert m["010122a902"].north_frames == []
 
 
 @pytest.mark.parametrize(
@@ -119,7 +162,7 @@ def test_read_manual_anchors(tmp_path):
 )
 def test_read_manual_anchors_rejects_bad_rows(tmp_path, row):
     p = tmp_path / "m.csv"
-    p.write_text(f"tree_id,south_frames,direction\n{row}\n", encoding="utf-8")
+    p.write_text(f"tree_id,north_frames,direction\n{row}\n", encoding="utf-8")
     with pytest.raises(ValueError):
         read_manual_anchors(p)
 
@@ -127,7 +170,7 @@ def test_read_manual_anchors_rejects_bad_rows(tmp_path, row):
 def test_read_manual_anchors_rejects_duplicates_and_missing_columns(tmp_path):
     p = tmp_path / "m.csv"
     p.write_text(
-        "tree_id,south_frames,direction\n010122a901,1;40,1\n010122a901,1;40,1\n", encoding="utf-8"
+        "tree_id,north_frames,direction\n010122a901,1;40,1\n010122a901,1;40,1\n", encoding="utf-8"
     )
     with pytest.raises(ValueError, match="twice"):
         read_manual_anchors(p)
@@ -176,7 +219,7 @@ def two_tree_source(tmp_path):
 def test_build_with_manual_anchors_fills_the_missing_tree(two_tree_source, tmp_path):
     src, labels, det = two_tree_source
     manual = tmp_path / "manual.csv"
-    manual.write_text("tree_id,south_frames,direction\n010122a902,1;64,1\n", encoding="utf-8")
+    manual.write_text("tree_id,north_frames,direction\n010122a902,1;64,1\n", encoding="utf-8")
     out = tmp_path / "root"
     rep = build_dataset(src, labels, out, detections_csv=det, manual_anchors_csv=manual)
     assert rep.trees_with_views == 2 and rep.views_available == 12
@@ -206,7 +249,7 @@ def test_review_and_pack_scripts(two_tree_source, tmp_path):
     assert (review / "010122a902_frames.jpg").exists()
     assert not (review / "010122a901_frames.jpg").exists()
 
-    filled = template.assign(south_frames="1;64", direction="1")
+    filled = template.assign(north_frames="1;64", direction="1")
     filled.to_csv(tmp_path / "manual.csv", index=False)
     out = tmp_path / "root"
     r = _run(

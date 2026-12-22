@@ -57,6 +57,12 @@ PHOTO_DIR = "01-Photo-iPhone12Pro"
 TOMO_DIR = "02-Tomography/01-Improved"
 BEFORE_MARKING_SUFFIX = "_Pred"
 SOUTH_DEG = 180.0
+NORTH_DEG = 0.0
+# A bag whose box centre lies in the bottom 15 % of the photo is on the ground in front of
+# the camera (camera on the bag's side of the tree, i.e. north); one higher up is behind
+# or beside the trunk. Measured on the real photos (18-22 Dec 2026): near boxes 0.91-0.97,
+# far boxes 0.56-0.79.
+NEAR_BAG_MIN_Y = 0.85
 _PHOTO_TIME = re.compile(r"IMG_(\d{4})_(\d{2})_(\d{2})-(\d{2})_(\d{2})_(\d{2})_(\d{4})_")
 _TREE_ID = re.compile(r"^\d{6}a\d{3}$")
 
@@ -84,40 +90,41 @@ class RingAssignment:
     anchors: list[int]
     direction: int  # +1 bearing increases (clockwise), -1 decreases, 0 unknown
     notes: list[str] = field(default_factory=list)
-    method: str = "backpack"  # "backpack" (detector) or "manual" (reviewed anchors)
+    method: str = "backpack"  # "backpack_north", "backpack" (south, behind trunk), "manual"
 
 
 @dataclass
 class ManualAnchors:
-    """South anchors marked by a person on a tree's contact sheet (T4 manual fix).
+    """North anchors marked by a person on a tree's contact sheet (T4 manual fix).
 
-    ``south_frames``: 0-based positions in capture order (file-name order of the
-    before-marking photos) where the backpack is right behind the trunk.
+    ``north_frames``: 0-based positions in capture order (file-name order of the
+    before-marking photos) where the backpack lies right in front of the camera, at the
+    bottom centre of the photo (camera due north of the tree).
     ``direction``: +1 / -1 as in :class:`RingAssignment`, 0 = read it from the detections.
-    An empty ``south_frames`` means the reviewer found no reliable ring.
+    An empty ``north_frames`` means the reviewer found no reliable ring.
     """
 
-    south_frames: list[int]
+    north_frames: list[int]
     direction: int = 0
     note: str = ""
 
 
 def read_manual_anchors(path: Path | str) -> dict[str, ManualAnchors]:
-    """Read ``manual_anchors.csv`` (tree_id, south_frames, direction[, reviewer, note]).
+    """Read ``manual_anchors.csv`` (tree_id, north_frames, direction[, reviewer, note]).
 
-    ``south_frames`` holds frame numbers separated by ';' (e.g. ``1;64``). Rows with an
-    empty ``south_frames`` and an empty ``direction`` are treated as not yet reviewed and
-    skipped; write ``none`` in ``south_frames`` to record that no ring could be found.
+    ``north_frames`` holds frame numbers separated by ';' (e.g. ``0;50``). Rows with an
+    empty ``north_frames`` and an empty ``direction`` are treated as not yet reviewed and
+    skipped; write ``none`` in ``north_frames`` to record that no ring could be found.
     Raises ``ValueError`` on malformed rows, naming the row.
     """
     df = pd.read_csv(path, dtype=str, keep_default_na=False)
-    missing = {"tree_id", "south_frames", "direction"} - set(df.columns)
+    missing = {"tree_id", "north_frames", "direction"} - set(df.columns)
     if missing:
         raise ValueError(f"{path}: missing columns {sorted(missing)}")
     out: dict[str, ManualAnchors] = {}
     for i, r in df.iterrows():
         tid = r["tree_id"].strip().lower()
-        frames_txt = r["south_frames"].strip().lower()
+        frames_txt = r["north_frames"].strip().lower()
         dir_txt = r["direction"].strip()
         if not frames_txt and not dir_txt:
             continue
@@ -130,7 +137,7 @@ def read_manual_anchors(path: Path | str) -> dict[str, ManualAnchors]:
             try:
                 frames = sorted({int(x) for x in frames_txt.split(";") if x.strip()})
             except ValueError as exc:
-                raise ValueError(f"{path} row {i + 2}: south_frames must be integers") from exc
+                raise ValueError(f"{path} row {i + 2}: north_frames must be integers") from exc
             if any(f < 0 for f in frames):
                 raise ValueError(f"{path} row {i + 2}: negative frame number")
         if dir_txt not in ("", "0", "1", "+1", "-1"):
@@ -201,14 +208,21 @@ def thin_anchors(anchors: list[int], offset: np.ndarray, min_ring_frames: int) -
 def assign_azimuths(
     offset: np.ndarray,
     *,
+    near: np.ndarray | None = None,
     manual: ManualAnchors | None = None,
     min_ring_frames: int = 25,
+    near_tol: float = 0.10,
     **kwargs,
 ) -> RingAssignment:
     """Give each photo a camera bearing from backpack offsets (see module docstring).
 
-    ``manual``: anchors marked by a reviewer replace the detected ones (method "manual");
-    their walking direction is used when given, otherwise it is read from the offsets.
+    ``near``: per photo, True when the detected bag lies in front of the camera (box centre
+    in the bottom of the photo, see ``NEAR_BAG_MIN_Y``). The bag is then centred when the
+    camera is due north, and these north passes are the most reliable anchors, because
+    behind the trunk the bag is mostly hidden. Rings run north to north (method
+    ``backpack_north``); without two north anchors the far (behind-the-trunk, south)
+    passes are used as before (method ``backpack``).
+    ``manual``: north anchors marked by a reviewer replace the detected ones ("manual").
     Detected anchors closer than ``min_ring_frames`` photos are thinned first.
     """
     off = np.asarray(offset, dtype=float)
@@ -216,35 +230,53 @@ def assign_azimuths(
     az = np.full(n, np.nan)
     ring = np.full(n, -1, dtype=int)
     notes: list[str] = []
+    window = kwargs.get("window", 4)
+    near_mask = np.zeros(n, dtype=bool) if near is None else np.asarray(near, dtype=bool)
+    near_off = np.where(near_mask, off, np.nan)
+    far_off = np.where(near_mask, np.nan, off)
     if manual is not None:
-        method = "manual"
-        anchors = [a for a in manual.south_frames if a < n]
-        if len(anchors) < len(manual.south_frames):
+        method, start = "manual", NORTH_DEG
+        anchors = [a for a in manual.north_frames if a < n]
+        if len(anchors) < len(manual.north_frames):
             notes.append("manual anchor beyond the last photo ignored")
-        if not manual.south_frames:
+        if not manual.north_frames:
             notes.append("manual review: no reliable ring")
+        direction = manual.direction or -walking_direction(near_off, anchors, window=window)
     else:
-        method = "backpack"
-        anchors = find_anchors(
-            off, **{k: v for k, v in kwargs.items() if k in ("center_tol", "min_separation")}
+        anchors = thin_anchors(
+            find_anchors(near_off, center_tol=near_tol), near_off, min_ring_frames
         )
-        anchors = thin_anchors(anchors, off, min_ring_frames)
+        method, start = "backpack_north", NORTH_DEG
+        if len(anchors) < 2:
+            anchors = thin_anchors(
+                find_anchors(
+                    far_off,
+                    **{k: v for k, v in kwargs.items() if k in ("center_tol", "min_separation")},
+                ),
+                far_off,
+                min_ring_frames,
+            )
+            method, start = "backpack", SOUTH_DEG
+        direction = 0
+        if len(anchors) >= 2:
+            if method == "backpack_north":
+                # a bag in front of the camera drifts the opposite way to one behind the trunk
+                direction = -walking_direction(near_off, anchors, window=window)
+            else:
+                direction = walking_direction(far_off, anchors, window=window)
     if len(anchors) < 2:
-        notes.append(f"only {len(anchors)} south anchor(s): no complete ring")
+        notes.append(f"only {len(anchors)} anchor(s): no complete ring")
         return RingAssignment(az, ring, anchors, 0, notes, method)
-    direction = manual.direction if manual is not None and manual.direction else 0
-    if direction == 0:
-        direction = walking_direction(off, anchors, window=kwargs.get("window", 4))
     if direction == 0:
         notes.append("walking direction unclear")
         return RingAssignment(az, ring, anchors, 0, notes, method)
     k = 0
     for a, b in zip(anchors[:-1], anchors[1:], strict=True):
-        if manual is not None and b - a < min_ring_frames:
-            notes.append(f"manual ring {a}-{b} shorter than {min_ring_frames} photos skipped")
+        if b - a < min_ring_frames:
+            notes.append(f"ring {a}-{b} shorter than {min_ring_frames} photos skipped")
             continue
         idx = np.arange(a, b)
-        az[idx] = (SOUTH_DEG + direction * 360.0 * (idx - a) / (b - a)) % 360.0
+        az[idx] = (start + direction * 360.0 * (idx - a) / (b - a)) % 360.0
         ring[idx] = k
         k += 1
     return RingAssignment(az, ring, anchors, direction, notes, method)
@@ -568,13 +600,26 @@ def build_dataset(
             notes.append("no backpack detections supplied")
         else:
             offsets = np.full(len(photos), np.nan)
+            near = np.zeros(len(photos), dtype=bool)
             if dets is not None:
-                d = dets[dets.tree_id.str.lower() == tid].set_index("photo")["offset"]
+                d = dets[dets.tree_id.str.lower() == tid].set_index("photo")
                 offsets = np.array(
-                    [pd.to_numeric(d.get(p.name, np.nan), errors="coerce") for p in photos],
+                    [
+                        pd.to_numeric(d["offset"].get(p.name, np.nan), errors="coerce")
+                        for p in photos
+                    ],
                     dtype=float,
                 )
-            ra = assign_azimuths(offsets, manual=manual.get(tid))
+                if "box_y" in d.columns:
+                    by = np.array(
+                        [
+                            pd.to_numeric(d["box_y"].get(p.name, np.nan), errors="coerce")
+                            for p in photos
+                        ],
+                        dtype=float,
+                    )
+                    near = np.isfinite(by) & (by >= NEAR_BAG_MIN_Y)
+            ra = assign_azimuths(offsets, near=near, manual=manual.get(tid))
             method = ra.method
             notes += ra.notes
             az = ra.azimuth_deg

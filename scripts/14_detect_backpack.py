@@ -1,9 +1,11 @@
 """Find the north-marker backpack in Dr Hrdina's 'before marking' photos (P4-T01 helper).
 
-Writes a CSV (tree_id, photo, offset, confidence, image_width) used by
-``scripts/15_ingest_hrdina.py`` to give each photo a camera bearing. ``offset`` is the
+Writes a CSV (tree_id, photo, offset, confidence, image_width, box_y, box_h, box_w) used
+by ``scripts/15_ingest_hrdina.py`` to give each photo a camera bearing. ``offset`` is the
 backpack centre minus the image centre (the photos are framed on the trunk), as a fraction
-of image width; empty when no backpack is detected.
+of image width; ``box_y`` is the box centre height (0 top, 1 bottom) and ``box_h``/``box_w``
+its size, as fractions of the image. A bag with ``box_y`` near 1 lies in front of the
+camera. All empty when no backpack is detected.
 
 Needs the optional package ``ultralytics`` (COCO-pretrained YOLO; COCO class 24 =
 "backpack"). Run it where the photos are (e.g. Colab with the copied Drive folder), on a
@@ -29,7 +31,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BACKPACK_CLASS = 24  # COCO
-COLUMNS = ["tree_id", "photo", "offset", "confidence", "image_width"]
+COLUMNS = ["tree_id", "photo", "offset", "confidence", "image_width", "box_y", "box_h", "box_w"]
 
 
 def done_trees(path: Path) -> set[str]:
@@ -125,18 +127,21 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 for j, p in enumerate(batch):
                     if j not in ok:
-                        rows.append([tid, p.name, "", "", ""])
+                        rows.append([tid, p.name, "", "", "", "", "", ""])
                         continue
                     res = next(results)
-                    width = res.orig_shape[1]
-                    offset = conf = ""
+                    height, width = res.orig_shape[:2]
+                    offset = conf = box_y = box_h = box_w = ""
                     if res.boxes is not None and len(res.boxes):
                         best = int(res.boxes.conf.argmax())
-                        x0, _, x1, _ = res.boxes.xyxy[best].tolist()
+                        x0, y0, x1, y1 = res.boxes.xyxy[best].tolist()
                         offset = f"{((x0 + x1) / 2) / width - 0.5:.4f}"
                         conf = f"{float(res.boxes.conf[best]):.3f}"
+                        box_y = f"{((y0 + y1) / 2) / height:.4f}"
+                        box_h = f"{(y1 - y0) / height:.4f}"
+                        box_w = f"{(x1 - x0) / width:.4f}"
                         n_found += 1
-                    rows.append([tid, p.name, offset, conf, width])
+                    rows.append([tid, p.name, offset, conf, width, box_y, box_h, box_w])
             w.writerows(rows)
             fh.flush()
             n_photos += len(rows)

@@ -1,11 +1,12 @@
 """Contact sheets for the photo checks (T3/T4): anchor review and selected-view QC.
 
 Mode ``anchors`` (before the dataset build): one sheet per tree with every before-marking
-photo in capture order, its frame number, and the detected backpack position (red tick;
-red frame = bag centred behind the trunk, i.e. a south anchor). Trees whose detections give
-no complete ring are listed in ``manual_anchors_template.csv``; a reviewer fills in the
-frames where the bag is right behind the trunk and the walking direction, and passes the
-file to ``scripts/15_ingest_hrdina.py --manual-anchors``.
+photo in capture order, its frame number, and the detected backpack position (red tick =
+bag in front of the camera, blue tick = bag behind or beside the trunk; red frame = a
+detected anchor). Trees whose detections give no complete ring are listed in
+``manual_anchors_template.csv``; a reviewer fills in the frames where the bag lies right in
+front of the camera at the bottom centre (camera due north) and the walking direction, and
+passes the file to ``scripts/15_ingest_hrdina.py --manual-anchors``.
 
     python scripts/20_photo_review_sheets.py anchors --src <AiDecayData> \
         --detections backpack_detections.csv --out <review folder>
@@ -36,17 +37,17 @@ from PIL import Image, ImageDraw, ImageOps
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from treescreen.data.hrdina import (  # noqa: E402
+    NEAR_BAG_MIN_Y,
     PHOTO_DIR,
     assign_azimuths,
     before_marking_photos,
-    find_anchors,
 )
 
 THUMB_W = 180
 LABEL_H = 18
 TEMPLATE_COLUMNS = [
     "tree_id",
-    "south_frames",
+    "north_frames",
     "direction",
     "reviewer",
     "note",
@@ -65,7 +66,11 @@ def thumbnail(path: Path, width: int = THUMB_W) -> Image.Image:
 
 
 def tree_sheet(
-    photos: list[Path], offsets: np.ndarray, anchors: list[int], cols: int = 10
+    photos: list[Path],
+    offsets: np.ndarray,
+    anchors: list[int],
+    near: np.ndarray | None = None,
+    cols: int = 10,
 ) -> Image.Image:
     """Grid of all frames with frame numbers and backpack marks."""
     with ThreadPoolExecutor(max_workers=8) as pool:  # network drives are slow per file
@@ -78,16 +83,18 @@ def tree_sheet(
         x, y = (i % cols) * THUMB_W, (i // cols) * cell_h
         sheet.paste(t, (x, y + LABEL_H))
         off = offsets[i] if i < len(offsets) else np.nan
+        is_near = bool(near[i]) if near is not None and i < len(near) else False
         label = f"{i}"
         if np.isfinite(off):
-            label += f"  bag {off:+.2f}"
+            label += f"  {'front' if is_near else 'back'} {off:+.2f}"
             bx = x + int((0.5 + off) * THUMB_W)
-            draw.line([(bx, y + LABEL_H), (bx, y + LABEL_H + 14)], fill="red", width=3)
+            colour = "red" if is_near else "blue"
+            draw.line([(bx, y + LABEL_H), (bx, y + LABEL_H + 14)], fill=colour, width=3)
         if i in anchors:
             draw.rectangle(
                 [x, y + LABEL_H, x + THUMB_W - 1, y + cell_h - 1], outline="red", width=4
             )
-            label += "  SOUTH?"
+            label += "  ANCHOR"
         draw.text((x + 3, y + 3), label, fill="black")
     return sheet
 
@@ -105,21 +112,29 @@ def run_anchors(args: argparse.Namespace) -> int:
         photos = before_marking_photos(args.src, tid)
         if not photos:
             continue
-        d = dets[dets.tree_id == tid].set_index("photo")["offset"]
+        d = dets[dets.tree_id == tid].set_index("photo")
         off = np.array(
-            [pd.to_numeric(d.get(p.name, np.nan), errors="coerce") for p in photos], dtype=float
+            [pd.to_numeric(d["offset"].get(p.name, np.nan), errors="coerce") for p in photos],
+            dtype=float,
         )
-        ra = assign_azimuths(off)
+        near = np.zeros(len(photos), dtype=bool)
+        if "box_y" in d.columns:
+            by = np.array(
+                [pd.to_numeric(d["box_y"].get(p.name, np.nan), errors="coerce") for p in photos],
+                dtype=float,
+            )
+            near = np.isfinite(by) & (by >= NEAR_BAG_MIN_Y)
+        ra = assign_azimuths(off, near=near)
         resolved = bool((ra.ring == 0).any())
         if resolved and not args.all:
             continue
-        sheet = tree_sheet(photos, off, find_anchors(off))
+        sheet = tree_sheet(photos, off, ra.anchors, near)
         sheet.save(args.out / f"{tid}_frames.jpg", quality=85)
         if not resolved:
             template.append(
                 {
                     "tree_id": tid,
-                    "south_frames": "",
+                    "north_frames": "",
                     "direction": "",
                     "reviewer": "",
                     "note": "; ".join(ra.notes),
@@ -134,11 +149,12 @@ def run_anchors(args: argparse.Namespace) -> int:
         w.writerows(template)
     (args.out / "HOW_TO_REVIEW.txt").write_text(
         "For each tree in manual_anchors_template.csv open <tree_id>_frames.jpg.\n"
-        "south_frames: frame numbers where the black backpack is right behind the trunk\n"
-        "  (the camera is then due south), separated by ';', e.g. 1;64. At least two are\n"
-        "  needed for a ring; write 'none' if you cannot find two.\n"
-        "direction: +1 if, in the frames just after a south frame, the bag moves to the LEFT\n"
-        "  of the trunk; -1 if it moves to the RIGHT; leave 0 to read it from the detections.\n"
+        "north_frames: frame numbers where the black backpack lies right in front of the\n"
+        "  camera at the bottom centre of the photo (the camera is then due north), separated\n"
+        "  by ';', e.g. 0;50 (one per loop round the tree). At least two are needed for a\n"
+        "  ring; write 'none' if you cannot find two.\n"
+        "direction: +1 if, in the frames just after a north frame, the bag moves to the RIGHT;\n"
+        "  -1 if it moves to the LEFT; leave 0 to read it from the detections.\n"
         "Save as manual_anchors.csv and pass it to scripts/15_ingest_hrdina.py --manual-anchors.\n",
         encoding="utf-8",
     )
