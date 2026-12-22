@@ -410,4 +410,5 @@ def test_review_and_pack_scripts(two_tree_source, tmp_path):
     assert r.returncode == 0, r.stderr
     c = json.loads(r.stdout)
     assert c["trees_with_6_views"] == 2 and c["usable_decayed"] == 1
+    assert c["labelled_without_3_views"] == 0 and c["labelled_without_3_views_by_site"] == {}
     assert "010122a90" not in r.stdout  # counts only, no tree IDs

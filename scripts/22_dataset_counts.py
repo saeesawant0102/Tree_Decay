@@ -33,6 +33,9 @@ def counts(root: Path) -> dict:
     else:
         df["label"] = pd.NA
     usable = df[(df.n_views >= 3) & df.label.notna()]
+    # labelled trees left out for lack of views: if decay is more (or less) common among
+    # them than among the usable trees, the photo step has biased the sample
+    left_out = df[(df.n_views < 3) & df.label.notna()]
 
     def by(frame: pd.DataFrame) -> dict:
         return {
@@ -55,6 +58,9 @@ def counts(root: Path) -> dict:
         "usable_trees_3plus_views_and_label": int(len(usable)),
         "usable_decayed": int((usable.label.astype(float) == 1).sum()),
         "usable_by_site": by(usable),
+        "labelled_without_3_views": int(len(left_out)),
+        "labelled_without_3_views_decayed": int((left_out.label.astype(float) == 1).sum()),
+        "labelled_without_3_views_by_site": by(left_out),
         "label_column": label_col,
     }
 
