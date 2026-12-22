@@ -45,7 +45,19 @@ Consequences for this project: the label is ArborSonic's defect-area estimate, n
 
 * Only `Pred` (before chalk marking) photos are used to reduce sensor-mark leakage. This folder name does not establish that all other markings or equipment are absent: visual spot checks found survey markers, and one image appears to contain colored marks near the trunk. Check the original images and assess potential leakage before model fitting.
 * The README states that a black backpack always lies **north** of the tree. Where the bag is centred right in front of the camera (bottom of the photo, box centre y ≥ 0.85) the camera is due north; where it is centred behind the trunk it is due south. At both passes the bag is often hidden (below the photo at north, behind the trunk at south), so a pass is also taken where the bag crosses from one side to the other, interpolated between the detections either side. North and south passes are both anchors; bearings are interpolated between consecutive anchors (180° apart, 360° when the opposite pass was not seen), so changes in walking speed are followed. Walking direction comes from the sense of the crossings (clockwise: left to right at north, right to left at south). Checked by eye on one tree's contact sheet (2026-12-22): north frames show the bag at the bottom centre, south frames show it passing behind the trunk (`treescreen.data.hrdina.assign_azimuths`).
-* Backpack positions come from a COCO-pretrained detector (`scripts/14_detect_backpack.py`, class "backpack"). In a separate preliminary Colab adaptation, 30 candidate trees contained 2,390 photos: only 5 trees produced two or more candidate centered passes, and 10 had no detections. These outputs are unreviewed; even two passes do not establish the direction or a valid ring. The repository script itself and complete view-selection pipeline remain unverified on real data. Check false positives, misses, anchor direction and selected views before using the features.
+* Backpack positions come from a COCO-pretrained detector (`scripts/14_detect_backpack.py`: YOLO11x at 1280 px, confidence 0.10, class "backpack"; the box height tells a bag in front of the camera from one behind the trunk). Full run, 2026-12-22 (Colab, T4 GPU): 278 trees with before-marking photos, 22,662 photos, a bag found in 5,707 (25 %). **143 trees (51 %) get a complete first turn automatically** and all 6 view slots; 135 do not. Of these, 57 trees have fewer than 5 bag detections (22 none at all): in the two such trees checked by eye the bag is not in the photos at all, so a person cannot fix them from the photos either. The other 78 show the bag sometimes and can be reviewed by hand (`scripts/20_photo_review_sheets.py anchors`). Every tree that got a ring was walked clockwise.
+* Orientation coverage depends on the month (aggregates):
+
+  | Month | Trees | With a ring | Median bag detections per tree |
+  |---|---|---|---|
+  | 2022-04 | 17 | 4 | 1 |
+  | 2022-05 | 84 | 64 | 35 |
+  | 2022-06 | 30 | 21 | 21 |
+  | 2022-07 | 38 | 12 | 9 |
+  | 2022-09 | 38 | 12 | 8 |
+  | 2022-10 | 71 | 30 | 17 |
+
+  So April, July and September are under-represented in the views, and decay is a little more common among the left-out trees (35 % of 136 labelled trees vs 28 % of the 143 usable ones; most of the gap is in lanovy-park). Using the other trees needs another orientation cue or a team decision to accept views with unknown absolute bearing (the circular model needs only their order).
 * Ring 0 (first ring) is used by default; which ring best shows the lower trunk still has to be checked visually.
 
 ## Spatial groups and sampling
