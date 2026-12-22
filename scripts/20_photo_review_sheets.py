@@ -134,16 +134,22 @@ def run_anchors(args: argparse.Namespace) -> int:
         resolved = bool((ra.ring == 0).any())
         if resolved and not args.all:
             continue
-        sheet = tree_sheet(photos, off, ra.anchors, near, kinds=ra.anchor_kinds)
-        sheet.save(args.out / f"{tid}_frames.jpg", quality=85)
+        n_bags = int(np.isfinite(off).sum())
+        drawn = n_bags >= args.min_detections
+        if drawn:  # a sheet costs a read of every photo: skip trees where the bag is not seen
+            sheet = tree_sheet(photos, off, ra.anchors, near, kinds=ra.anchor_kinds)
+            sheet.save(args.out / f"{tid}_frames.jpg", quality=85)
         if not resolved:
+            notes = list(ra.notes)
+            if not drawn:
+                notes.append(f"bag detected in only {n_bags} photos: no sheet drawn")
             template.append(
                 {
                     "tree_id": tid,
                     "north_frames": "",
                     "direction": "",
                     "reviewer": "",
-                    "note": "; ".join(ra.notes),
+                    "note": "; ".join(notes),
                     "detected_anchors": ";".join(
                         f"{k}{a}" for a, k in zip(ra.anchors, ra.anchor_kinds, strict=False)
                     ),
@@ -218,6 +224,13 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--out", required=True, type=Path)
     a.add_argument("--trees", nargs="*")
     a.add_argument("--all", action="store_true", help="also draw trees that already have a ring")
+    a.add_argument(
+        "--min-detections",
+        type=int,
+        default=0,
+        help="draw a sheet only when the bag was detected in at least this many photos "
+        "(the tree is still listed in the template)",
+    )
     v = sub.add_parser("views")
     v.add_argument("--root", required=True, type=Path)
     v.add_argument("--out", required=True, type=Path)

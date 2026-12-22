@@ -354,6 +354,23 @@ def test_review_and_pack_scripts(two_tree_source, tmp_path):
     assert (review / "010122a902_frames.jpg").exists()
     assert not (review / "010122a901_frames.jpg").exists()
 
+    r = _run(
+        "20_photo_review_sheets.py",
+        "anchors",
+        "--src",
+        str(src),
+        "--detections",
+        str(det),
+        "--out",
+        str(tmp_path / "review_min"),
+        "--min-detections",
+        "5",
+    )
+    assert r.returncode == 0, r.stderr
+    t2 = pd.read_csv(tmp_path / "review_min" / "manual_anchors_template.csv", dtype=str)
+    assert list(t2.tree_id) == ["010122a902"] and "no sheet drawn" in t2.note[0]
+    assert not list((tmp_path / "review_min").glob("*_frames.jpg"))
+
     filled = template.assign(north_frames="1;64", direction="1")
     filled.to_csv(tmp_path / "manual.csv", index=False)
     out = tmp_path / "root"
