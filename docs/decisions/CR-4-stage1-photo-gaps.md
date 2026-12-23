@@ -30,8 +30,12 @@ tree. Three gaps remain, and Dr Hrdina cannot be contacted to resolve them:
    reviewer named). Their views carry `azimuth_from_manual_ring0`, so every analysis can be
    rerun without them. First pass (2026-12-23, agent for Tanish): looser pass settings gave
    a candidate turn for 14 trees; only the 4 whose north frames are passes seen in the
-   photos (bag at the bottom centre) were accepted. The other 74 need a person with the
-   full-size contact sheets.
+   photos (bag at the bottom centre) were accepted. For the other 74, a scan of every
+   photo for a dark object at the bottom centre found the bag in front of the camera in
+   only 1 of the first 8 trees checked by eye, so north cannot be found for them without a
+   person. No person is available (2026-12-23), so these 74 trees also get **no views in
+   Stage 1**, like the 57 above. Their contact sheets stay in Drive (`anchor_review`) if a
+   reviewer becomes available.
 4. The selection effect is **reported, not hidden**: `scripts/22_dataset_counts.py` gives
    the labelled trees left out and their decay share per site, and the month coverage is
    in `docs/datasets/hrdina_aidecay.md`.
