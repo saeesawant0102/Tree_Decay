@@ -1,72 +1,62 @@
 # Analysis Plan Review & Registration Package (`docs/analysis_plan_review.md`)
 
-> **Links:** [`docs/analysis_plan_v1.md`](analysis_plan_v1.md) (full plan) · [`IMPLEMENTATION_PLAN.md`](../IMPLEMENTATION_PLAN.md) · [`MASTER_PROJECT.md`](../MASTER_PROJECT.md) §36.
+> **Links:** [`docs/analysis_plan_v1.md`](analysis_plan_v1.md) (finalised plan draft) · [`docs/osf_registration_draft.md`](osf_registration_draft.md) (OSF field text) · [`IMPLEMENTATION_PLAN.md`](../IMPLEMENTATION_PLAN.md) · [`MASTER_PROJECT.md`](../MASTER_PROJECT.md) §36.
 >
-> **Status:** **DRAFT: NOT REGISTERED.** Review and OSF registration must complete **before any model is fitted on real labels (Gate 1)**.
+> **Status:** **Two-day team review NOT STARTED. OSF registration DRAFT: NOT REGISTERED.** Review and OSF registration must complete **before any model is fitted on real labels (Gate 1)**.
 
 ---
 
-## 1. Two-Day Team Review Checklist
+## 1. Two-Day Team Review Process & Checklist
 
-Each team member reviews [`docs/analysis_plan_v1.md`](analysis_plan_v1.md), checks open decisions (§14 of the plan) and T9 placeholders (§10.2 of the plan), and signs off only after confirming agreement in the review PR / meeting.
+**Process:**
+1. Saee shares [`docs/analysis_plan_v1.md`](analysis_plan_v1.md) and [`docs/osf_registration_draft.md`](osf_registration_draft.md) with Tanish, Avani, and Aashka.
+2. Within **2 calendar days**, each member reviews the checklist below and comments on any open conflict or undecided item.
+3. Saee updates the plan with agreed decisions, records the resulting DR entries in `MASTER_PROJECT.md` §36, and submits the OSF registration (after Tanish supplies the remaining usable-subset aggregate counts `P-G01`, `P-C01`, `P-S01`).
 
-- [ ] **Primary question & conflicts (§1, §14.1):** Confirmed `M0 vs B1-cov` wording (narrower claim without site/season in `B1-cov`), `M0` vs. `B3` roles, and binary `labels.csv` training target.
-- [ ] **Primary endpoint & metrics (§2, §5, §14.2):** Confirmed `recall@30%` ($\lceil 0.30 \times N \rceil$, tie expected recall), `PR-AUC`, `ROC-AUC`, 5-repeat pooled OOF averaging, 2,000-group block bootstrap (95% percentile, skip-count rule), probability-only calibration, and `PR-AUC` inner selection metric.
-- [ ] **Secondary quantum contrast (§1.2, §3.2):** Confirmed `M4 vs M2` non-inferiority on ROC-AUC (lower 95% bound $> -0.05$) and DR-31 status.
-- [ ] **Gate 2 criteria & shortcut policy (§6, §7, §14.3):** Selected segmentation IoU threshold, season-probe action rule (K5), and I2 global-shuffle tolerance.
-- [ ] **T9 counts filled (§10.2):** All `T9-C01`–`T9-C09` placeholders populated from Tanish's aggregate T9 report (no per-tree values) and reconciled openly against §10.1 provisional counts.
-- [ ] **DR-63 settled (§14.3):** $H_1$ test directionality and secondary Holm family (if any) fixed before outer evaluation.
+**Review checklist (all unchecked — review not started):**
+- [ ] **Primary question & Known Conflicts (§1, §12.1):** Confirmed `M0 vs B1-cov` narrower wording, `M0` vs. `B3` roles, and binary `y_30` target.
+- [ ] **Dataset flow & photo-selection bias (§3):** Verified against [`docs/datasets/stage1_counts.md`](datasets/stage1_counts.md) (`143/39` usable, `136/48` left out; `lanovy-park` largest gap among the two large sites; `Karlovy-Vary` opposite on small counts; April/July/September 2022 under-represented).
+- [ ] **Primary endpoint & S4 defaults (§2, §6, §12.2):** Confirmed `recall@30%` ($\lceil 0.30 \times N \rceil$, expected tie recall), `PR-AUC`, `ROC-AUC`, 5-repeat pooled OOF averaging, **2,000 resamples drawing $G$ whole groups with replacement**, probability-only calibration, and `PR-AUC` inner selection.
+- [ ] **Secondary quantum contrast (§1.2, §4.2):** Confirmed `M4 vs M2` non-inferiority on `ROC-AUC` (lower 95% bound $> -0.05$) and DR-31 status.
+- [ ] **Bearing sensitivity (§8.1, `DR-73`):** Approved Saee's 2026-12-23 decision to remove only `azimuth_deg` for the 24 `azimuth_from_manual_ring0` views (keeping views/photos/trees/labels) and assigned the nullable-`azimuth_deg` sensitivity update in `store.py`/`formats.py` (Avani/Tanish).
+- [ ] **Gate 2 & shortcut rules (§7, §12.3):** Settled segmentation bar under `CR-5`, K5 season-probe action rule, I2 shuffle tolerance band, and `P-I01` (ordering of I2 shuffle dry run vs. OSF registration).
+- [ ] **DR-63 settled (§12.3):** $H_1$ directionality (one-sided vs. two-sided) and Holm family for secondary contrasts.
+- [ ] **Usable-subset aggregate placeholders filled (§12.4):** `P-G01`, `P-C01`, `P-S01` supplied by Tanish (no per-tree values).
+- [ ] **Prior knowledge statement verified (§10):** Confirmed no model has been run on real data and no real-data model results have been seen prior to registration.
 
-### Reviewer Sign-Off (All Unsigned — Stage A)
+### Reviewer Sign-Off (All Blank — Review Not Started)
 
-| Member | Stream | Status | Date | Notes |
+| Member | Stream | Signature / Approval | Date | Notes |
 |---|---|---|---|---|
-| **Tanish** | Real data (`T1–T11`) | `[ ] Unsigned` | — | Confirm T9 aggregates, label sources, exclusion rules |
-| **Avani** | Segmentation & cues (`V1–V7`) | `[ ] Unsigned` | — | Confirm Gate 2 IoU bar, `park_rgb_v1`, `B3` crops |
-| **Saee** | Splits, runner, evaluation (`S1–S8`) | `[ ] Unsigned` | — | Confirm CV protocol, bootstrap, metrics, calibration |
-| **Aashka** | Models, gate, quantum (`K1–K8`) | `[ ] Unsigned` | — | Confirm `B1-cov`/`M0`–`M4`, K5 season probe, DR-31 |
+| **Tanish** | Real data (`T1–T11`) | `____________________` | `____-__-__` | |
+| **Avani** | Segmentation & cues (`V1–V7`) | `____________________` | `____-__-__` | |
+| **Saee** | Splits, runner, evaluation (`S1–S8`) | `____________________` | `____-__-__` | |
+| **Aashka** | Models, gate, quantum (`K1–K8`) | `____________________` | `____-__-__` | |
 
 ---
 
-## 2. Open Decisions & Placeholders (Reference)
+## 2. Decisions Needing Approval from All Four
 
-- **Decisions requiring agreement:** See [`docs/analysis_plan_v1.md` §12](analysis_plan_v1.md#12-decisions-requiring-team-agreement) (Known Conflicts 1–3, S4 proposed defaults, Gate 2 IoU bar, K5 season-probe rule, I2 shuffle band, DR-63, and open DRs).
-- **T9 count placeholders:** See [`docs/analysis_plan_v1.md` §10.2](analysis_plan_v1.md#102-t9-confirmation-placeholders) (`T9-C01` through `T9-C09`).
-
----
-
-## 3. OSF Preregistration Draft (`DRAFT: NOT REGISTERED`)
-
-> **Status: DRAFT: NOT REGISTERED.** Do not treat as registered until a team-reviewed version with T9 counts is submitted on OSF and its public URL + timestamp are logged in Stage B.
-
-| OSF Field | Mapped Content from `docs/analysis_plan_v1.md` |
-|---|---|
-| **Title** | Multi-View RGB Trunk Cues vs. Tree Covariates for Ranking Internal Decay Risk in Czech Park Trees (`Tree_Decay` Study v1) |
-| **Authors / Contributors** | Tanish, Avani, Saee, Aashka *(confirm contributor order & Dr Hrdina credit per T10)* |
-| **Study Information / Hypotheses** | §1.1–§1.2: Primary `M0 > B1-cov` on `recall@30%` (narrower claim: without site/season in `B1-cov`); Secondary `M4 vs M2` non-inferiority (`lower 95% CI > -0.05` ROC-AUC). |
-| **Design Plan / Study Type** | Observational retrospective prediction study on existing `AiDecayData` dataset; nested grouped cross-validation (`5 repeats × 5 outer × 4 inner`, 33 spatial/temporal groups). |
-| **Sampling Plan / Existing Data** | Registration prior to analysis of real labels (`Gate 1`: after T9 aggregate counts only, before any model is fitted on real labels). Sample counts: `T9-C01`–`T9-C09` (currently provisional in §10.1). |
-| **Variables / Predictors & Outcome** | Predictors: `context.csv` (`genus`, `leaf_type`, `height_m`, `dbh_cm`), `park_rgb_v1` cues (`a`, `beta`, `lambda`, `omega`), frozen embeddings (`B3`). Outcome: `decayed = 1` if max ArborSonic defect area $\ge 30\%$ (§2.1). Banned inputs listed in §9. |
-| **Analysis Plan / Statistical Models & Inference** | Models `B1-cov`, `B1`, `B2`, `B3`, `M0`–`M4` (§3.2). Metrics, 2,000-group block bootstrap, paired comparisons, calibration, shortcut checks (§5–§7), and sensitivity analyses (§8). |
-| **Other / Ethics & Responsible Use** | Inspection prioritisation only; never certifies tree safety (DR-13). Raw dataset remains private per data-sharing agreement; derived summary tables and code only in public repository. |
+Full details in [`docs/analysis_plan_v1.md` §12](analysis_plan_v1.md#12-open-items-conflicts-and-remaining-placeholders):
+1. Known Conflicts 1–3 (`B1-cov` scope, `M0` vs. `B3` role, binary `y_30` vs. continuous %).
+2. S4 proposed defaults (budget tie rule, repeat averaging, 2,000-resample group bootstrap, probability-only calibration, `PR-AUC` inner selection).
+3. `DR-73` bearing sensitivity (Saee's 2026-12-23 decision — **not yet team-approved**) and the required nullable-`azimuth_deg` update in `store.py`/`formats.py`.
+4. Gate 2 criteria (`CR-5` outline bar, K5 season-probe rule, I2 shuffle band) and `DR-63` ($H_1$ direction, Holm family).
+5. `P-I01`: whether I2 real-data global-shuffle dry run happens before or after OSF registration.
 
 ---
 
-## 4. Draft Decision Register Entry (`PENDING`)
+## 3. OSF Preregistration Reference
 
-> **Do NOT add to `MASTER_PROJECT.md` §36 until team review and OSF registration are completed in Stage B.**
-
-| ID | Question | Proposed Decision | Resp. | Approval | Impacted | Status | Resolve by |
-|---|---|---|---|---|---|---|---|
-| **DR-73** *(proposed ID — verify next free ID in Stage B)* | Pre-specified real-data analysis plan (`docs/analysis_plan_v1.md`) including 30% budget, `park_rgb_v1`, `M0 vs B1-cov` scope, `M4 vs M2` $-0.05$ NI margin, S4 defaults, and OSF registration | Freeze `docs/analysis_plan_v1.md` after 2-day review and T9 fill; register on OSF prior to Gate 1 / any real-label model fit | Saee | All four (Tanish, Avani, Saee, Aashka) | evaluation, pipeline, all models | **PENDING** | Before Gate 1 / I3 |
+The full field-by-field OSF registration text is in [`docs/osf_registration_draft.md`](osf_registration_draft.md) (**DRAFT: NOT REGISTERED**). Do not record any OSF URL or registration date until Saee submits the team-approved draft on OSF.
 
 ---
 
-## 5. TRIPOD+AI Reporting Reminder
+## 4. TRIPOD+AI & Reporting Reminder
 
-When drafting the final manuscript/report after I3, complete the **TRIPOD+AI** checklist covering:
-1. **Title & Abstract:** Identify study as development/internal validation of a clinical/arboricultural prioritisation model; report sample size, outcome, and key metrics (`recall@30%`, `PR-AUC`, `ROC-AUC`, calibration) honestly.
-2. **Data Source & Participants:** Report `AiDecayData` provenance, Czech park setting, unknown tree-selection process, three ArborSonic label routes, exclusions (`T9-C02`), and explicit non-transferability to Mumbai street trees.
-3. **Predictors & Missing Data:** Specify `context.csv`, `park_rgb_v1` cues, banned-input exclusions, and inside-fold imputation of missing `height_m` / `dbh_cm`.
-4. **Model Development & Validation:** Document grouped 5×5 nested CV, equal tuning budgets (DR-17), probability calibration checks, shortcut probes (K5, within-site/within-season, shuffle checks), and sensitivity analyses (§8).
-5. **Open Science & Limitations:** Link OSF preregistration URL/date, git tag of frozen plan, public code repo (without real data), and responsible-use warning (never certifies tree safety).
+When reporting the final study after I3, complete the **official TRIPOD+AI checklist** (do **not** rely on paraphrased summaries in this repository; verify every item wording against the published TRIPOD+AI statement before submission). Repository items that must be cross-checked against the official checklist:
+- Title / abstract framing (inspection prioritisation, never safety certification, DR-13).
+- Data source (`AiDecayData`), Czech park setting (no Mumbai claim), `stage1_dataset_v3` flow (`143` usable / `136` left out), photo-selection bias (`CR-4`), agent reference outlines (`CR-5`), and scan-derived `dbh_cm` provenance.
+- Outcome definition (`y_30`, ArborSonic device estimate across three output routes) and banned-input exclusions.
+- Validation design (`5 × 5 × 4` grouped nested CV, DR-17 equal tuning budgets, calibration checks, shortcut checks, bearing and other sensitivity runs).
+- Open-science metadata: OSF URL/date, git tag of frozen plan, public repository without real data.

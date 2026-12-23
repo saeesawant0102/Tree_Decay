@@ -1,5 +1,17 @@
 # IMPLEMENTATION_STATUS.md — Implementation Tracker
 
+## Saee checkpoint (Stage B prep, `eval/analysis-plan-final`) — 2026-12-23
+
+- **Preflight verified:** `origin/main` at `5b08518` (PR #4 merge of `eval/grouped-cv`); ancestors `bc69775`, `8847764`, and `3befc74` all verified inside `origin/main`. Clean working tree on `eval/analysis-plan-final`. Zero real-data model runs or Drive links found in Git.
+- **Done:** S1 verified (`5b08518`, Stage 1 docs intact, S2–S5 files unmodified since `8847764`); S2–S5 verified (`bootstrap.py` draws `n_groups` whole groups per replicate across `n_boot=2000` replicates); S6 finalised with `stage1_counts.md`, photo-selection bias (`lanovy-park` largest gap among large sites; `Karlovy-Vary` opposite on small `n`), bearing sensitivity (`DR-73`, nullable-`azimuth_deg` blocker in `store.py`/`formats.py` documented), and prior knowledge statement; S7 updated (`docs/analysis_plan_review.md`, new `docs/osf_registration_draft.md`, `DR-73` in `MASTER_PROJECT.md` §36.3 marked as Saee's decision, not team approval); S8 git-ignore & synthetic E2E verification run.
+- **Files updated/added:** `docs/analysis_plan_v1.md`, `docs/analysis_plan_review.md`, `docs/osf_registration_draft.md`, `MASTER_PROJECT.md`, `IMPLEMENTATION_PLAN.md`, `IMPLEMENTATION_STATUS.md`.
+- **Fresh verification (2026-12-23, synthetic only, Anaconda Python 3.13.9):**
+  - `ruff check` & `black --check` on Saee's 14 Python files → **All checks passed / 14 files unchanged**.
+  - Targeted S2–S8 + Step 0 (`PYTHONPATH=src`) → **63 passed** (`67.23s`).
+  - Broader non-quantum suite (`PYTHONPATH=src`, excluding quantum modules & `tests/data/test_hrdina_validation_and_step0.py` due to `ModuleNotFoundError: No module named 'tests.data.test_arborsonic'`) → **274 passed, 1 skipped (`CUDA`), 1 deselected (`real_data`), 2 pre-existing failures** (`test_committed_fixture_matches_generator`, `test_all_slots_present_and_masks_follow_view_availability`).
+  - Pre-integration check on `3befc74` in detached temp worktree (`imported from temp worktree`, worktree removed afterward) → **both failures reproduced identically on `3befc74`**.
+- **Next exact action:** Saee reviews diff, pushes `eval/analysis-plan-final`, opens PR 2, collects Tanish's `P-G01`/`P-C01`/`P-S01` usable-subset counts and Avani/Tanish agreement on nullable `azimuth_deg`, runs the 2-day all-four review, then submits OSF registration before any real-label model fit.
+
 ## Saee checkpoint (Stage A, `eval/grouped-cv`) — 2026-12-17
 
 - **Done:** S2 (`make_repeated_grouped_folds`, `scripts/19_make_folds.py`), S3 (`treescreen.pipeline.cv_runner`, `scripts/20_run_cv.py`), S4 (`treescreen.evaluation.{metrics,bootstrap}`, `scripts/21_evaluate.py`), S5 (`tests/evaluation/test_leakage_and_shuffle.py` + `shuffle_labels`), S6 (`docs/analysis_plan_v1.md` draft), S7 (`docs/analysis_plan_review.md` draft), S1 (`docs/pr_review_checklist.md`), S8 (`tests/integration/test_s8_runner_interfaces.py`, `docs/i2_dry_run_guide.md`, `IMPLEMENTATION_PLAN.md` §1/§4.3/§10).
