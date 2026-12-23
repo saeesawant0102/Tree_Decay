@@ -28,7 +28,10 @@ tree. Three gaps remain, and Dr Hrdina cannot be contacted to resolve them:
    relative bearings, but only under a new CR, reported as a separate sensitivity run.
 3. The 78 trees are **reviewed by hand** (north frames in `manual_anchors.csv`, with the
    reviewer named). Their views carry `azimuth_from_manual_ring0`, so every analysis can be
-   rerun without them.
+   rerun without them. First pass (2026-12-23, agent for Tanish): looser pass settings gave
+   a candidate turn for 14 trees; only the 4 whose north frames are passes seen in the
+   photos (bag at the bottom centre) were accepted. The other 74 need a person with the
+   full-size contact sheets.
 4. The selection effect is **reported, not hidden**: `scripts/22_dataset_counts.py` gives
    the labelled trees left out and their decay share per site, and the month coverage is
    in `docs/datasets/hrdina_aidecay.md`.
