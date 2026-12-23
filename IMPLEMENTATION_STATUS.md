@@ -1,12 +1,21 @@
 # IMPLEMENTATION_STATUS.md — Implementation Tracker
 
+## Saee checkpoint (Stage A, `eval/grouped-cv`) — 2026-12-17
+
+- **Done:** S2 (`make_repeated_grouped_folds`, `scripts/19_make_folds.py`), S3 (`treescreen.pipeline.cv_runner`, `scripts/20_run_cv.py`), S4 (`treescreen.evaluation.{metrics,bootstrap}`, `scripts/21_evaluate.py`), S5 (`tests/evaluation/test_leakage_and_shuffle.py` + `shuffle_labels`), S6 (`docs/analysis_plan_v1.md` draft), S7 (`docs/analysis_plan_review.md` draft), S1 (`docs/pr_review_checklist.md`), S8 (`tests/integration/test_s8_runner_interfaces.py`, `docs/i2_dry_run_guide.md`, `IMPLEMENTATION_PLAN.md` §1/§4.3/§10).
+- **Files changed/added:** `src/treescreen/data/splits.py`, `src/treescreen/pipeline/{__init__,cv_runner}.py`, `src/treescreen/evaluation/{__init__,metrics,bootstrap}.py`, `scripts/{19_make_folds,20_run_cv,21_evaluate}.py`, `tests/data/test_folds_v2.py`, `tests/pipeline/test_cv_runner.py`, `tests/evaluation/{test_evaluation,test_leakage_and_shuffle}.py`, `tests/integration/test_s8_runner_interfaces.py`, `docs/{analysis_plan_v1,analysis_plan_review,pr_review_checklist,i2_dry_run_guide}.md`, `IMPLEMENTATION_PLAN.md`, `IMPLEMENTATION_STATUS.md`.
+- **Tests run (synthetic only, Anaconda Python 3.13.9, `PYTHONPATH=src`):**
+  - `pytest tests/data/test_folds_v2.py tests/pipeline/test_cv_runner.py tests/evaluation/test_evaluation.py tests/evaluation/test_leakage_and_shuffle.py tests/integration/test_s8_runner_interfaces.py tests/interfaces/test_step0_formats.py tests/interfaces/test_step0_model_and_masks.py -v` → **63 passed**.
+  - `ruff check` & `black --check` on all 14 new/modified Python files → **All checks passed / 14 files unchanged**.
+- **Next exact action:** Saee reviews diff, commits, pushes `eval/grouped-cv`, and opens PR 1 to `main` (S8). When Tanish pushes `data/hrdina-ingest` (T1), run S1 checklist. Stage B starts only after PR 1 + T1 merge and T9 aggregates arrive.
+
 ## Real data (Hrdina AiDecayData): ingestion, Step 0 review, and private tables — 2026-12-14 to 2026-12-17 (branch `data/hrdina-ingest-reconciled`)
 
 The first real dataset (Hrdina AiDecayData: 280 park trees, RGB photos + ArborSonic 3D tomography, no thermal images) was inspected and reconciled onto `main` (`5490f22`); raw data stays out of Git. `docs/decisions/CR-3-real-data-rescope.md` is accepted per `IMPLEMENTATION_PLAN.md` §6 (except §9 DR-31).
 
-- **Ingestion & Step 0 exporter:** `treescreen.data.hrdina` (path-safety checks, scan-derived DBH extraction, `build_step0_tables`), `scripts/14_detect_backpack.py` (blocked locally: Drive RGB photos and `ultralytics` unavailable), `scripts/15_ingest_hrdina.py` (synthetic-tested), `scripts/19_build_step0_tables.py` (built and validated private `context.csv`, `groups.csv`, `labels.csv` under `Tree_Decay_data/work/`).
+- **Ingestion & Step 0 exporter:** `treescreen.data.hrdina` (path-safety checks, scan-derived DBH extraction, `build_step0_tables`), `scripts/14_detect_backpack.py` (blocked locally on 2026-12-17: Drive RGB photos and `ultralytics` unavailable), `scripts/15_ingest_hrdina.py` (synthetic-tested), `scripts/19_build_step0_tables.py` (built and validated private `context.csv`, `groups.csv`, `labels.csv` under `Tree_Decay_data/work/`).
 - **Labels & reconciliation:** `treescreen.data.protocols`, `treescreen.data.tomogram_pictures`, `treescreen.data.arborsonic` (fixed `<Plane_Center>` `<Y>`-before-`<X>` XML parsing), `treescreen.data.tof_labels`, `scripts/16_tof_labels.py`. Labels v3 SHA-256 `c192a5f2332659e5de7addfa487f6022ea6557375358c9a39234b9aecf090e2f`: 279/280 sheet trees labelled (123 protocol, 12 stored image, 144 picture), 1 uncertain, 87 decayed (274 labelled with `Pred` photos, 86 decayed). Reconciled 25/26 tree-max (1.6 pp) vs 24/25 height-matched (49 heights across 25 trees, 1.5 pp MAE). Details: `docs/datasets/hrdina_aidecay.md`, `docs/reviews/step0_tanish_review.md`, `docs/handoffs/data_stream_handoff.md`.
-- **Blocked:** T3–T5 and T11 remain blocked until Google Drive RGB photos (`01-Photo-iPhone12Pro`) and `ultralytics` are accessible.
+- **Stage 1 status update (2026-12-22 to 2026-12-23):** As of 2026-12-17, T3–T5 and T11 were blocked until Google Drive RGB photos (`01-Photo-iPhone12Pro`) and `ultralytics` were accessible. Tanish subsequently reported Stage 1 completion on 2026-12-22–2026-12-23 (`stage1_dataset_v3` VALID with 143 trees × 6 views, 116 agent reference outlines per `CR-5`, photo gaps settled by `CR-4`, and aggregates in `docs/datasets/stage1_counts.md`).
 
 ## Phase 4 (CR-2: Phase 3 Quantum & Gating Track) status update — 2026-12-14
 

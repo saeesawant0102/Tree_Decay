@@ -25,7 +25,7 @@ Update your own row whenever you start or finish something.
 |---|---|---|---|
 | Tanish | Stage 1 data done: `stage1_dataset_v3` VALID (143 trees × 6 views), 116 agent reference outlines (CR-5), counts in `docs/datasets/stage1_counts.md`, code on Saee's main | Later integration runs with the other streams | — (photo gaps settled by CR-4, no human annotator: CR-5) |
 | Avani | Step 0 done (0.1–0.5), pull request in review | V1 segmentation v2 | Step 0 reviews: Saee (formats, fake files), Aashka (model interface), Tanish (outline rules, data columns) |
-| Saee | S6 draft the analysis plan | S1 review the data pull request, S2 splits | Step 0 (Avani), T1 (pull request to review) |
+| Saee | S2–S5 implemented & synthetic-tested, S6/S7/S1/S8 Stage A drafted on `eval/grouped-cv` | PR 1 review/merge of S2–S5, S1 review when T1 arrives, Stage B after T9 + review | One reviewer for PR 1, T1 (`data/hrdina-ingest`), T9 counts, team review |
 | Aashka | K6 DR-31 quantum circuit | K1, K2 models | Step 0 (Avani) |
 
 ---
@@ -118,14 +118,14 @@ The code that decides which trees train and which test, the code that scores the
 
 | ID | Task | Stage | Needs | Status | Evidence |
 |---|---|---|---|---|---|
-| S1 | Review and merge pull requests as they arrive, first the data pull request: tests pass, no real data in the changes | 1 | — | ⬜ | |
-| S2 | Splits v2: folds from any `groups.csv`; 5 × 5 repeated grouped cross-validation, nested inner folds, fixed seeds | 1 | 0.1, 0.5 | ⬜ | |
-| S3 | Cross-validation runner: fits any model that follows the interface over `folds.csv`, makes choices on inner folds only, writes per-tree predictions | 2 | S2, 0.2 | ⬜ | |
-| S4 | Evaluation module: AUC, PR-AUC, recall at a 30 % inspection budget, calibration, block-bootstrap intervals by group, paired AUC difference, non-inferiority test | 2 | 0.1 | ⬜ | |
-| S5 | Leakage tests and the shuffled-label harness: no test-fold tree in training; detectors see only sound trees | 2 | S3 | ⬜ | |
-| S6 | Draft the analysis plan: question, primary endpoint, models, metrics, 0.05 AUC margin, 30 % budget, shortcut checks, sensitivity runs; counts left as placeholders | 1 | — | ⬜ | |
-| S7 | Share the plan with all four for a two-day review, fill in the counts from T9, register it on OSF, log it in the decision register | 1 | S6, T9 | ⬜ | |
-| S8 | Merge S2–S5 by pull request, ready for Tanish to run at I2 | 2 | S2–S5 | ⬜ | |
+| S1 | Review and merge pull requests as they arrive, first the data pull request: tests pass, no real data in the changes | 1 | — | 🟡 | `docs/pr_review_checklist.md` prepared on `eval/grouped-cv`; waiting on T1 push (`data/hrdina-ingest`) and K6 PR |
+| S2 | Splits v2: folds from any `groups.csv`; 5 × 5 repeated grouped cross-validation, nested inner folds, fixed seeds | 1 | 0.1, 0.5 | 🟡 | `src/treescreen/data/splits.py` (`make_repeated_grouped_folds`), `scripts/19_make_folds.py`, `tests/data/test_folds_v2.py` (synthetic-tested on `eval/grouped-cv`; unmerged) |
+| S3 | Cross-validation runner: fits any model that follows the interface over `folds.csv`, makes choices on inner folds only, writes per-tree predictions | 2 | S2, 0.2 | 🟡 | `src/treescreen/pipeline/cv_runner.py`, `scripts/20_run_cv.py`, `tests/pipeline/test_cv_runner.py` (synthetic-tested on `eval/grouped-cv`; unmerged) |
+| S4 | Evaluation module: AUC, PR-AUC, recall at a 30 % inspection budget, calibration, block-bootstrap intervals by group, paired AUC difference, non-inferiority test | 2 | 0.1 | 🟡 | `src/treescreen/evaluation/{metrics,bootstrap}.py`, `scripts/21_evaluate.py`, `tests/evaluation/test_evaluation.py` (synthetic-tested on `eval/grouped-cv`; unmerged) |
+| S5 | Leakage tests and the shuffled-label harness: no test-fold tree in training; detectors see only sound trees | 2 | S3 | 🟡 | `tests/evaluation/test_leakage_and_shuffle.py` + `shuffle_labels` in `cv_runner.py` (synthetic-tested on `eval/grouped-cv`; unmerged) |
+| S6 | Draft the analysis plan: question, primary endpoint, models, metrics, 0.05 AUC margin, 30 % budget, shortcut checks, sensitivity runs; counts left as placeholders | 1 | — | 🟡 | `docs/analysis_plan_v1.md` drafted with open decisions & T9 placeholders; awaiting T9 counts + team review |
+| S7 | Share the plan with all four for a two-day review, fill in the counts from T9, register it on OSF, log it in the decision register | 1 | S6, T9 | 🟡 | `docs/analysis_plan_review.md` prepared (unsigned 2-day review checklist, `DRAFT: NOT REGISTERED` OSF table, pending DR entry, TRIPOD+AI reminder) |
+| S8 | Merge S2–S5 by pull request, ready for Tanish to run at I2 | 2 | S2–S5 | 🟡 | `tests/integration/test_s8_runner_interfaces.py`, `docs/i2_dry_run_guide.md`, PR 1 description drafted on `eval/grouped-cv`; awaiting review/merge and K8/V6 |
 
 ### 4.4 Aashka: models, detectors, gate and quantum
 
@@ -235,7 +235,8 @@ Aggregates only; details in [`docs/datasets/hrdina_aidecay.md`](docs/datasets/hr
 | 2026-12-22 | Tanish (agent) | 30-tree eye check; ID-sheet north views excluded; 5 tree pairs with copied photo folders get no views; rebuilt `stage1_dataset_v2` (VALID, 139 trees); outline pack of 40 trees; review sheets for 78 trees | T4, T5, T9, T11 |
 | 2026-12-22 | Tanish (agent) | Backpack detection on all 278 trees; ring anchors from north and south passes (bag in front of / behind the trunk, hidden passes interpolated); Stage 1 dataset built and VALID (143 trees × 6 views); counts JSON incl. labelled trees left out; 10 new synthetic tests (290 passed) | T3, T4, T5, T9 |
 | 2026-12-18 | Tanish (agent) | Backpack-anchor fix: large detector by default, resumable detection, anchor thinning, reviewer-marked anchors, review sheets, outline pack, counts script, Colab build notebook; 15 new synthetic tests (276 passed) | T3, T4, T5, T9, T11 |
-| 2026-12-17 | Tanish (agent) | Reconciled `data/hrdina-ingest` onto `main` (`5490f22`), sanitized real IDs, fixed `arborsonic.py` XML `<Plane_Center>` order, reconciled 25/26 vs 24/25 report-picture counts, reviewed Step 0 (`step0_tanish_review.md`), added `scripts/19_build_step0_tables.py`, built/validated private `context.csv`/`groups.csv`/`labels.csv` (`Tree_Decay_data/work/`); T3–T5 blocked on Drive RGB photos | T1, T6, T7, T8 |
+| 2026-12-17 | Saee | Implemented S2–S5 (nested grouped folds, CV runner, evaluation/bootstrap, leakage & shuffle tests) and drafted S6/S7/S1/S8 docs on `eval/grouped-cv` (synthetic only; ready for PR 1 review) | S1–S8 (Stage A) |
+| 2026-12-17 | Tanish (agent) | Reconciled `data/hrdina-ingest` onto `main` (`5490f22`), sanitized real IDs, fixed `arborsonic.py` XML `<Plane_Center>` order, reconciled 25/26 vs 24/25 report-picture counts, reviewed Step 0 (`step0_tanish_review.md`), added `scripts/19_build_step0_tables.py`, built/validated private `context.csv`/`groups.csv`/`labels.csv` (`Tree_Decay_data/work/`); T3–T5 were blocked on Drive RGB photos on 2026-12-17 (subsequently unblocked and reported complete 2026-12-22–2026-12-23) | T1, T6, T7, T8 |
 | 2026-12-17 | Avani | Step 0 done: file formats and validators, model interface with a local CV loop, outline rules and converter, `docs/interfaces.md`, fake files for every format; pull request open for review | 0.1–0.5 |
 | 2026-12-17 | Tanish | Wrote this plan: four independent streams, no lead, CR-3 accepted, paper writing left for later | — |
 | 2026-12-16 | Tanish | Labels v3 built from the Drive copy; checksum recorded; branch `data/hrdina-ingest` ready to push | T1, T6 |
