@@ -1252,6 +1252,7 @@ The README lists the same commands with live status. Each script is marked PLANN
 | DR-70 | Split construction details | positive balancing across blocks, inner-fold count | P1 | Lead | data | OPEN | P1 |
 | DR-71 | Pilot execution (30–50 trees, ≥ 2 days) | repeatability of τ, segmentation, tomography | Lead | Lead | features, data | OPEN | before real-data analysis |
 | DR-72 | Real dataset source, access and download method (Drive folder link, sharing permissions, rclone / Drive API / manual download, dataset versioning) | none yet; `docs/drive_setup.md` covers manual Drive-for-Desktop access; `scripts/13_download_dataset.py` PLANNED for P4-T01 | Lead (source), P5 (script) | Lead | data, all real-data runs | OPEN | Phase 4 start (P4-T01) |
+| DR-73 | Bearing sensitivity analysis for the 24 manually checked views (`azimuth_from_manual_ring0`) | **Saee's decision (2026-12-23, not team approval):** remove **only** `azimuth_deg` for those 24 views (keep views, photos, trees, labels, and other fields); refit inside folds with same splits/seeds and report side-by-side paired difference. Requires nullable-`azimuth_deg` sensitivity update in `store.py`/`formats.py` before execution. | Saee | All four (pending 2-day review) | features, interfaces, evaluation | OPEN — Saee decision logged; team review pending | Before Gate 1 / OSF registration |
 
 ---
 

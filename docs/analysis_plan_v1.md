@@ -1,8 +1,8 @@
 # Analysis Plan v1 (`docs/analysis_plan_v1.md`)
 
-> **Document status:** **DRAFT (Stage A)** — prepared by Saee (S6) prior to Gate 1, team two-day review, T9 data counts, and OSF registration. **Not yet approved or registered.**
+> **Document status:** **FINALISED FOR TEAM REVIEW (Stage B draft — NOT YET APPROVED OR REGISTERED).** Prepared by Saee (S6) on branch `eval/analysis-plan-final` using authoritative aggregate counts from [`docs/datasets/stage1_counts.md`](datasets/stage1_counts.md) (2026-12-23). Registration on OSF must occur **before any model is fitted on real labels (Gate 1)**.
 >
-> **Scope & safety rule:** This study develops and evaluates an **inspection-prioritisation ranking model** on Czech park trees. It **never certifies any tree as safe** (DR-13). Any tree with a severe visible defect must be referred to an arborist regardless of model score. All current software checks use synthetic data only.
+> **Scope & safety rule:** This study develops and evaluates an **inspection-prioritisation ranking model** on Czech park trees. It **never certifies any tree as safe** (DR-13). Any tree with a severe visible defect must be referred to an arborist regardless of model score. All software checks to date use synthetic data only.
 
 ---
 
@@ -11,46 +11,83 @@
 ### 1.1 Primary Research Question (per `IMPLEMENTATION_PLAN.md` §6)
 Does the multi-view RGB photo cue model (**M0**) rank internally decayed trees better than tree-level covariates alone (**B1-cov**: botanical genus, leaf type, tree height, and diameter at breast height derived from ArborSonic circumference)?
 
-- **Scope restriction (see §14, Known Conflict 1):** Because `B1-cov` excludes `site_id` and `survey_period` (and both are banned as model inputs in `docs/interfaces.md` §4), a ranking improvement of `M0` over `B1-cov` may partly arise from RGB photographs revealing site characteristics or survey season rather than decay cues alone. Consequently, **this primary comparison cannot claim added ranking value "beyond site and survey period."** Any inference separating biological decay cues from site/season shortcuts relies on the pre-specified shortcut checks (§7).
+- **Scope restriction (see §12.1, Known Conflict 1):** Because `B1-cov` excludes `site_id` and `survey_period` (and both are banned as model inputs in `docs/interfaces.md` §4), a ranking improvement of `M0` over `B1-cov` may partly arise from RGB photographs revealing site characteristics or survey season rather than decay cues alone. Consequently, **this primary comparison cannot claim added ranking value "beyond site and survey period."** Separating biological decay cues from site/season shortcuts relies on the pre-specified shortcut checks (§7).
 
 ### 1.2 Hypotheses and Rationale
-- **Primary hypothesis ($H_1$):** `M0` achieves higher `recall@30%` (primary endpoint) and higher `PR-AUC` / `ROC-AUC` than `B1-cov` on repeated grouped cross-validation (`M0 > B1-cov`). *(Exact one-sided vs. two-sided test directionality and Holm family membership remain open under DR-63; see §14.)*
+- **Primary hypothesis ($H_1$):** `M0` achieves higher `recall@30%` (primary endpoint), with `PR-AUC` as the key companion and `ROC-AUC` reported alongside, than `B1-cov` on repeated nested grouped cross-validation (`M0 > B1-cov`). *(Exact one-sided vs. two-sided test directionality and Holm family membership remain open under DR-63; see §12.3.)*
 - **Secondary quantum hypothesis (`M4 vs M2` non-inferiority):** A four-qubit Quantum Autoencoder dynamic gate (**M4**) is **non-inferior** to a classical autoencoder dynamic gate (**M2**) on `ROC-AUC` if the lower 95% confidence bound of $\text{AUC}(\text{M4}) - \text{AUC}(\text{M2})$ is strictly greater than **$-0.05$**. This $-0.05$ non-inferiority margin applies **only** to `M4 vs M2` and **never** to `M0 vs B1-cov`.
-- **Rationale:** Visual cues visible around the lower trunk—visible defect area (`a`), basal flare (`beta`), 3D trunk lean (`lambda`), and stem irregularity (`omega`)—may correlate with internal decay beyond species and tree size. However, the real dataset (`AiDecayData`) contains Czech park trees rather than Mumbai street trees, lacks thermal imagery (`tau`) and ground-sealing variation (`s`), and is small enough that only moderate-to-large ranking gains ($\approx 0.05\text{–}0.07$ AUC) are statistically detectable.
+- **Rationale:** Visual cues around the lower trunk—visible defect area (`a`), basal flare (`beta`), 3D trunk lean (`lambda`), and stem irregularity (`omega`)—may correlate with internal decay beyond species and tree size. However, `AiDecayData` contains Czech park trees rather than Mumbai street trees, lacks thermal imagery (`tau`) and ground-sealing variation (`s`), and is small enough that only moderate-to-large ranking gains are statistically detectable.
 
 ---
 
 ## 2. Target Label, Inspection Budget, and Endpoints
 
 ### 2.1 Reference Label Definition
-- **Binary label (`decayed` $\in \{0, 1\}$):** `1` if the largest ArborSonic 3D defect area percentage (`Plocha defektu`) across all measured scan heights is **$\ge 30\%$**, else `0`.
-- **Device-estimate caveat:** The target is an **ArborSonic device estimate** extracted from three device/output routes (Word reports, stored 2D tomogram images, and exported 3D tomogram pictures), not a destructive cross-sectional measurement.
+- **Binary label (`decayed` $\in \{0, 1\}$, `y_30`):** `1` if the largest ArborSonic 3D defect area percentage (`Plocha defektu`) across all measured scan heights is **$\ge 30\%$**, else `0`.
+- **Device-estimate caveat:** The target is an **ArborSonic device estimate** extracted from three output routes (Word reports, stored 2D tomogram images, and exported 3D tomogram pictures), not a destructive cross-sectional measurement.
 - Trees with `label_status == "uncertain"` in `labels.csv` are excluded from `folds.csv`, model fitting, and primary evaluation.
 
 ### 2.2 Primary Endpoint and 30% Inspection Budget
-- **Primary endpoint:** **Recall at a 30% inspection budget (`recall@30%`)**, with **PR-AUC** (`average_precision_score`) reported alongside, and **ROC-AUC** reported for discrimination and the secondary quantum contrast.
-- **Inspection budget rule (proposed default — §14):** Inspect the top $k = \min(N, \max(1, \lceil 0.30 \times N \rceil))$ ranked trees. Ties straddling rank $k$ are scored by exact **expected recall** under uniform random tie-breaking:
+- **Primary endpoint:** **Recall at a 30% inspection budget (`recall@30%`)**, with **PR-AUC** (`average_precision_score`) as the key companion metric, and **ROC-AUC** reported for discrimination and the secondary `M4 vs M2` non-inferiority test.
+- **Inspection budget rule (implemented in `src/treescreen/evaluation/metrics.py` — proposed default, §12.2):** Inspect the top $k = \min(N, \max(1, \lceil 0.30 \times N \rceil))$ ranked trees. Ties straddling rank $k$ are scored by exact **expected recall** under uniform random tie-breaking:
   $$\text{TP}_{\text{expected}} = \text{TP}_{> c} + \text{TP}_{= c} \cdot \frac{k - N_{> c}}{N_{= c}}, \qquad \text{recall@30\%} = \frac{\text{TP}_{\text{expected}}}{P},$$
   where $c$ is the score at rank $k$ and $P$ is total decayed trees in the evaluated set. Precision at 30% is reported alongside.
-- **Why 30% instead of 10% (DR-12 / DR-64 update):** At the provisional dataset decay prevalence of $\approx 31\%$, a 10% inspection budget imposes a mathematical recall ceiling of $0.10 / 0.31 \approx 0.32$ (approx. $0.33$), rendering differences between models unobservable. Raising the budget to 30% removes that ceiling.
+- **Why 30% instead of 10% (DR-12 / DR-64 update):** Across all 279 labelled trees, decay prevalence is $87/279 = 31.2\%$ ($39/143 = 27.3\%$ among usable trees). A 10% budget would cap recall near $0.32\text{–}0.37$, masking differences between ranking models.
 
 ---
 
-## 3. Cue Set, Models, and Their Roles
+## 3. Dataset Flow, Exclusions, and Photo-Selection Bias
 
-### 3.1 Active Cue Set (`park_rgb_v1`)
+*(All numbers below are verified against the authoritative aggregate report [`docs/datasets/stage1_counts.md`](datasets/stage1_counts.md), generated by `scripts/22_dataset_counts.py` on private build `stage1_dataset_v3`, 2026-12-23, VALID. No tree IDs or per-tree values appear here.)*
+
+### 3.1 Definitions of "Usable" and "Left Out"
+- **Workbook / labelled trees:** `280` trees in `Trees-info.xlsx`; `279` have a `y_30` label (`1` is `uncertain` and excluded from modelling).
+- **Usable (`stage1_dataset_v3`):** Labelled trees with **6 oriented RGB views and a `y_30` label** (`143` trees, `39` decayed). *(Note: `scripts/22_dataset_counts.py` uses `n_views >= 3` as its code filter, and in build `stage1_dataset_v3` all 143 usable trees have all 6 oriented views.)*
+- **Left out:** Labelled trees **without oriented RGB views** (`136` trees, `48` decayed) due to three documented photo gaps (`docs/decisions/CR-4-stage1-photo-gaps.md`):
+  1. **5 pairs (10 trees)** sharing identical before-marking photo folders (`photos_shared_with_another_tree`).
+  2. **57 trees** showing the orientation backpack in fewer than 5 photos (22 in none).
+  3. **74 trees** showing the bag sometimes but with no automatic ring and no human-verifiable north pass available.
+  *(Note: the 4 trees fixed by hand from the 78 reviewed trees are included in the 143 usable trees; 5 of the 279 labelled trees have no `Pred` photo folder at all.)*
+- **Views:** `858` available views (`143 × 6`), all with an `azimuth_deg`: **`834`** from automatic backpack passes and **`24`** from north frames checked by hand (marked with `image_quality_flag = "azimuth_from_manual_ring0"` in `views.csv`).
+- **Trunk reference outlines:** `116` views of `40` trees drawn by an agent (`source = manual:agent_claude`, `docs/decisions/CR-5-agent-reference-outlines.md`). Repeatability IoU on 10 views: median `0.953`, min `0.899`. Use for gross failure detection only, not as a fine pixel-accuracy bar.
+
+### 3.2 Dataset Flow by Site
+
+| Site (`ward_id`) | Usable Trees / Decayed | Usable Prevalence | Left Out Trees / Decayed | Left Out Prevalence | Total Labelled / Decayed |
+|---|---|---|---|---|---|
+| `Hory` | `2 / 0` | 0.0% | `1 / 0` | 0.0% | `3 / 0` |
+| `Karlovy-Vary` | `7 / 4` | 57.1% | `3 / 0` | 0.0% | `10 / 4` |
+| `Mastov` | `74 / 26` | 35.1% | `98 / 39` | 39.8% | `172 / 65` |
+| `lanovy-park` | `60 / 9` | 15.0% | `34 / 9` | 26.5% | `94 / 18` |
+| **Total** | **`143 / 39`** | **27.3%** | **`136 / 48`** | **35.3%** | **`279 / 87`** |
+
+### 3.3 Photo-Selection Bias Assessment
+- **Overall prevalence gap:** Decay is more common among left-out trees (**`48/136 = 35.3%`**) than among usable trees (**`39/143 = 27.3%`**).
+- **Large sites:**
+  - `lanovy-park`: left out **`9/34 = 26.5%`** vs. usable **`9/60 = 15.0%`** (largest gap **among the two large sites**, +11.5 pp).
+  - `Mastov`: left out **`39/98 = 39.8%`** vs. usable **`26/74 = 35.1%`** (+4.7 pp).
+- **Small site running the opposite direction:** `Karlovy-Vary` has left out **`0/3 = 0.0%`** vs. usable **`4/7 = 57.1%`**. That raw gap is larger than `lanovy-park`'s, but rests on very few trees (`n = 10` total). Therefore, `lanovy-park` is described strictly as the largest gap among the **two large sites**, not across all sites.
+- **Month under-representation (`CR-4` / `hrdina_aidecay.md`):** Orientation coverage depends on survey month; **April 2022** (`4/17` with ring), **July 2022** (`12/38`), and **September 2022** (`12/38`) are under-represented relative to May (`64/84`), June (`21/30`), and October (`30/71`).
+- **Interpretation:** This pattern represents a **possible photo-selection bias that may limit generalisation**. We make **no causal claim** about why left-out trees differ in prevalence and **do not claim which direction this selection biases model performance**.
+
+---
+
+## 4. Cue Set, Models, and Their Roles
+
+### 4.1 Active Cue Set (`park_rgb_v1`)
 - Active cues in `features_views.parquet`: **`a`** (visible defect area), **`beta`** (basal flare), **`lambda`** (per-view 3D trunk lean component), **`omega`** (stem irregularity).
-- **`tau`** (thermal residual) and **`s`** (ground sealing) are **inactive** for this study (`AiDecayData` has no thermal imagery and trees sit on park litter/wood chips without paving variation). Existing `mumbai_v1` code is retained untouched for future street-tree work.
+- **`tau`** (thermal residual) and **`s`** (ground sealing) are **inactive** for this study (`AiDecayData` has no thermal imagery and trees sit on park litter/wood chips). Legacy `mumbai_v1` code is retained untouched.
+- **Covariate provenance caveat (`dbh_cm`):** `dbh_cm` in `context.csv` is derived from ArborSonic `.f3d` (`01-Improved`) sensor geometry (`circumference / pi`) at the layer closest to `130 cm` (`150 cm` for most trees; `255/280` `Irregular` perimeter vs. `25/280` `Circle`), **not** a standard field-tape DBH at `1.30 m` (`docs/reviews/step0_tanish_review.md`).
 
-### 3.2 Model Inventory and Study Roles
+### 4.2 Model Inventory and Study Roles
 
-| Model ID | Description | Role in Study | Status / Dependencies |
+| Model ID | Description | Role in Study | Dependencies / Status |
 |---|---|---|---|
-| **B0** | Existing visual inspection rating | Blocked comparator | **Blocked (DR-39)**: no genuine visual rating source exists; never invent ratings |
+| **B0** | Existing visual inspection rating | Blocked comparator | **Blocked (DR-39)**: no genuine visual rating source exists |
 | **B1-cov** | Covariates only (`genus`, `leaf_type`, `height_m`, `dbh_cm`) | **Primary comparator** for `M0` | K1 (`models/heads-gate-qae`) |
 | **B1** | Logistic regression on covariates + tree-level aggregated cues | Tabular linear benchmark | K1 |
 | **B2** | Boosting + Random Forest ensemble on covariates + tree-level cues | Non-linear tabular benchmark | K1 |
-| **B3** | Frozen pretrained image backbone on trunk crops + covariates | Image-representation baseline (secondary comparator; see Conflict 2 in §14) | V5 + DR-40 backbone choice |
+| **B3** | Frozen pretrained image backbone on trunk crops + covariates | Image-representation baseline (see Conflict 2, §12.1) | V5 + DR-40 |
 | **M0** | Multi-view photo cue model (`park_rgb_v1` + covariates), **no gate** | **Primary photo model** tested against `B1-cov` | K2 |
 | **M1** | `M0` + dynamic gate fed by **Mahalanobis** detector | Classical anomaly-gated ablation | K3 + K4 |
 | **M2** | `M0` + dynamic gate fed by **Classical Autoencoder** ($4 \to 2 \to 4$) | **Secondary non-inferiority reference** (`M4 vs M2`) | K3 + K4 |
@@ -61,152 +98,130 @@ Does the multi-view RGB photo cue model (**M0**) rank internally decayed trees b
 
 ---
 
-## 4. Validation Design and Tuning Protocol
+## 5. Validation Design and Tuning Protocol
 
-- **Validation structure:** **5 repeats $\times$ 5 outer folds** (`R = 5`, `K = 5`) with **4 nested inner folds** (`J = 4`) per outer training set, generated from `groups.csv` (`33` validation groups: 7 rope-park circuits, 24 Mašťov survey dates, Karlovy Vary, Hory).
-- **Group-only splitting:** Whole groups are never split between training and test at either the outer or inner level. Splits are constructed from group membership only (ignoring `decayed` values) using deterministic SHA-256 derived seeds from `base_seed = 12345`, independent of input row order.
-- **Strict leakage boundary:** Models receive `TrainData` / `TestData` conforming to `docs/interfaces.md` §3. Outer test labels and group identifiers never enter `fit` or candidate selection.
-- **Inner-fold hyperparameter tuning (DR-17):** Candidate hyperparameter sets are evaluated strictly on inner folds using pooled inner-fold out-of-fold predictions. Every tuned model receives an **equal tuning budget** (maximum candidate evaluations enforced in `treescreen.pipeline.cv_runner`).
-  - **Proposed default inner-fold selection metric (§14):** `PR-AUC` (configurable to `recall@30%` or `ROC-AUC`).
+- **Validation structure:** **5 repeats $\times$ 5 outer folds** (`R = 5`, `K = 5`) with **4 nested inner folds** (`J = 4`) per outer training set, generated from `groups.csv` (`make_repeated_grouped_folds` in `src/treescreen/data/splits.py`).
+- **Validation groups (verified scope):** Across the full 280-tree (`step0_all_sheet`, 279 labelled) and 275-tree (`step0_with_pred`, 274 labelled) Step 0 tables, there are **`33` validation groups** (`lanovy-park`: 7 circuits, `Mastov`: 24 survey dates, `Karlovy-Vary`: 1, `Hory`: 1; group sizes `1–23`; `docs/handoffs/data_stream_handoff.md`). *Note: Mašťov's 24 date groups are survey-date proxies without GPS verification. How many of the 33 groups remain populated in the **143 usable trees** is a pending Tanish confirmation (`P-G01`, §12.4).*
+- **Group-only splitting:** Whole groups are never split between training and test at outer or inner level. Splits use group membership only (ignoring `decayed`), deterministic SHA-256 seeds derived from `base_seed = 12345`, independent of row order.
+- **Inner-fold tuning (DR-17):** Hyperparameter candidates are selected strictly inside inner folds using pooled inner OOF scores, with an equal tuning budget enforced across tuned models. Proposed default selection metric: **`PR-AUC`** (§12.2).
 
 ---
 
-## 5. Evaluation Metrics and Statistical Procedures
+## 6. Evaluation Metrics and Statistical Procedures
 
-All defaults not already fixed in `MASTER_PROJECT.md` or CR-3 are **proposed defaults requiring team agreement (§14)**:
+All defaults below match the actual implementation in `src/treescreen/evaluation/{metrics,bootstrap}.py` (proposed defaults awaiting team confirmation, §12.2):
 
-1. **Per-repeat pooled OOF aggregation (proposed default):** Within each repeat $r \in \{0, \dots, 4\}$, pool out-of-fold scores across the 5 outer folds to obtain one score vector over all $N$ labelled trees, compute `recall@30%`, `precision@30%`, `PR-AUC`, and `ROC-AUC`, then average across the 5 repeats. Repeats are **never** concatenated into $5N$ pseudo-independent observations. *(Note: pooling OOF scores across outer folds assumes fold predictions lie on a comparable scale.)*
-2. **Calibration (probability outputs only, proposed default):** Only models configured as outputting calibrated/valid probabilities in $[0, 1]$ are evaluated for **Brier score**, **calibration-in-the-large**, **logistic calibration intercept and slope** ($\text{logit } P(y=1) = a + b\,\text{logit}(p)$), **ECE**, and a **10-bin uniform reliability table** (averaged per bin across repeats). Uncalibrated ranking scores are excluded from calibration checks.
-3. **Group block-bootstrap intervals (proposed default):** Resample $G = 33$ whole groups with replacement $B = 2{,}000$ times using a fixed seed (`12345`). For each replicate, evaluate the metric per repeat on the resampled trees and average across the 5 repeats; take **95% percentile intervals** ($2.5\text{th}$ and $97.5\text{th}$ percentiles). Any bootstrap replicate producing a single-class sample (all $0$ or all $1$) is skipped, and the exact count `n_skipped_single_class` is reported.
-4. **Paired differences (`M0 vs B1-cov` and `M4 vs M2`):** Computed on **identical labelled tree sets and repeats** (the evaluator fails closed if tree sets differ), resampling the **exact same group draws** for both models on every bootstrap replicate. Paired differences are reported for `recall@30%`, `PR-AUC`, and `ROC-AUC`.
+1. **Per-repeat pooled OOF aggregation:** Within each repeat $r \in \{0, \dots, 4\}$, pool out-of-fold scores across the 5 outer folds for all $N$ evaluated trees, compute `recall@30%`, `precision@30%`, `PR-AUC`, and `ROC-AUC`, then average across the 5 repeats. Repeats are **never** concatenated into $5N$ observations.
+2. **Calibration (probability outputs only):** Computed iff `is_probability=True` (`--probability-model <id>`): **Brier score**, **calibration-in-the-large**, **logistic calibration intercept & slope**, **ECE**, and a **10-bin uniform reliability table** (averaged per bin across repeats).
+3. **Group block bootstrap:** Executes **`B = 2,000` bootstrap resamples** (`n_boot = 2000`, `seed = 12345`). **Each resample draws $G$ whole groups with replacement** (where $G$ is the number of groups present in the evaluated set — `rng.integers(0, n_groups, size=n_groups)`). It does **not** draw 2,000 groups. On each replicate, metrics are computed per repeat and averaged across repeats; **95% percentile intervals** ($2.5\text{th}$–$97.5\text{th}$) are taken. Single-class resamples are skipped and counted in `n_skipped_single_class`.
+4. **Paired differences (`M0 vs B1-cov`, `M4 vs M2`):** Computed on **identical `(repeat, tree_id)` sets** (evaluator fails closed if sets differ), resampling the exact same group draws for both models on every replicate, for `recall@30%`, `PR-AUC`, and `ROC-AUC`.
 5. **M4 vs M2 non-inferiority test:** Passes iff the lower 95% block-bootstrap confidence bound of $\text{AUC}(\text{M4}) - \text{AUC}(\text{M2}) > -0.05$.
 
 ---
 
-## 6. Gate 2 Criteria (Pre-Final Run Checks)
+## 7. Shortcut Checks and Gate 2 Criteria
 
-Before any model is fit on real labels in I3, Gate 2 requires:
+Because prevalence differs strongly by site and month, five shortcut checks are pre-specified:
+1. **Stratified reporting:** `recall@30%`, `PR-AUC`, and `ROC-AUC` by `site_id` and `survey_period` (reporting only; from group metadata).
+2. **Within-site and within-season evaluations:** Check whether `M0` still ranks decayed above sound trees within the same site or period.
+3. **Season / site probe (Aashka's K5):** Probe image features (`park_rgb_v1` / `B3` trunk crops) for predicting survey month or site. Action rule if the probe succeeds is **undecided** (§12.3).
+4. **Trunk-only crops:** Compare tight trunk-masked crops against uncropped images.
+5. **Label shuffle harness (once per run, before training/selection):**
+   - **Global shuffle (`--shuffle global`):** Permutes `decayed` uniformly across all labelled trees. Expected `ROC-AUC ≈ 0.50`; verifies zero leakage (I2 check).
+   - **Within-group shuffle (`--shuffle within_group`):** Permutes `decayed` within each `group_id`, preserving group decay rates. `ROC-AUC > 0.50` is diagnostic of models exploiting group/site/season structure, not a code leak.
 
-1. **Segmentation quality criterion (V2 / V7 / Gate 2 — UNDECIDED):**
-   Evaluated on Tanish's T11 hand-drawn outlines (40 trees $\times$ 3 views = 120 views) using mask IoU reported by site and view, benchmarked against Tanish's 10 repeated manual outlines (human intra-rater IoU).
-   - **Proposed Option A (Recommended):** Overall median trunk IoU $\ge 0.80$ **and** every site median IoU $\ge 0.70$ (or within $0.05$ of human repeat IoU).
-   - **Proposed Option B:** Overall median trunk IoU $\ge 0.75$ with site-wise IoU reported.
-   - If the agreed bar is not met, Avani iterates in V7 before I2/I3, or the team logs a formal decision on relying on `B3` trunk crops / manual checks.
-2. **Season probe criterion (K5 / Gate 2 — UNDECIDED):** See §7.
-3. **Clean I2 dry run (S8 / I2):** All models run end-to-end on real inputs with globally shuffled labels (`--shuffle global`), leakage tests pass, and all models achieve ROC-AUC near $0.50$.
-   - **Proposed acceptable dry-run band (UNDECIDED):** Overall repeat-averaged ROC-AUC in $[0.40, 0.60]$ for every model under global shuffle (wider $[0.35, 0.65]$ only if justified by small-group variance; any model outside triggers a leakage audit).
-
----
-
-## 7. Shortcut Checks
-
-Because decay prevalence differs strongly across sites and months (e.g., Mašťov vs. rope park; May vs. July–October in §10 provisional data), photos could act as a site or season detector rather than a decay detector. Five shortcut checks are pre-specified:
-
-1. **Results by site (`site_id`) and survey period (`survey_period`):** Report `recall@30%`, `PR-AUC`, and `ROC-AUC` stratified by site and survey period (for reporting only; taken from group metadata).
-2. **Within-site and within-season evaluations:** Assess whether `M0` still ranks decayed trees above sound trees when comparing trees only within the same site or within the same survey period.
-3. **Season / site probe (Aashka's K5):** Train a probe on the image features (`park_rgb_v1` cues and/or frozen `B3` trunk-crop embeddings) to predict survey month/period or site.
-   - **What to do if the season probe succeeds — UNDECIDED (choose before Gate 1):**
-     - *Option 1 (Co-primary stratification):* If the probe achieves strong discrimination (e.g. ROC-AUC / macro-F1 $\ge 0.70$), report within-site and within-season paired differences (`M0 vs B1-cov`) as co-primary alongside overall `M0 vs B1-cov`, and state explicitly in the abstract/conclusions that unadjusted overall gains cannot be separated from seasonal/site cues.
-     - *Option 2 (Baseline revision before Gate 1):* Amend `B1-cov` via logged decision to include `site_id` and `survey_period` before unblinding I3 (requires updating `docs/interfaces.md` and banned-column rules; see Conflict 1).
-     - *Option 3 (Exploratory residualization):* Keep `B1-cov` as specified in `IMPLEMENTATION_PLAN.md`, treat within-season/within-site metrics as the primary diagnostic test of decay signal, and flag any unadjusted overall gain as confounded.
-4. **Trunk-only crops:** Compare `B3` / visual features restricted to tight segmented trunk crops against uncropped images to verify background foliage, ropes, or park structures are not driving predictions.
-5. **Label shuffle harness (two modes, shuffled once per run before training/selection):**
-   - **Global shuffle (`--shuffle global`):** Permutes `decayed` uniformly across all labelled trees. Expected `ROC-AUC` $\approx 0.50$; verifies zero label/split leakage in code (I2 check).
-   - **Within-group shuffle (`--shuffle within_group`):** Permutes `decayed` within each `group_id`, preserving each group's exact decay rate. Here `ROC-AUC > 0.50` is diagnostic of models exploiting group/site/season structure rather than a code leak.
+**Gate 2 criteria (undecided thresholds — §12.3):**
+- **Segmentation quality (V2/V7):** Scored against the 116 agent reference outlines (`CR-5`; gross failures only, not a fine pixel bar).
+- **Season probe handling (K5):** Choose Option 1 (co-primary within-site/within-season reporting), Option 2 (revise `B1-cov` before Gate 1), or Option 3 (exploratory residualisation).
+- **I2 global-shuffle band:** Proposed `[0.40, 0.60]` repeat-averaged `ROC-AUC` (wider `[0.35, 0.65]` only if justified by small-group variance).
 
 ---
 
 ## 8. Sensitivity Analyses
 
-All sensitivity runs reuse the same CV splits/scoring rules and describe affected trees **by rule only (never by tree ID)**:
+All sensitivity runs keep the same folds, seeds, settings, and metrics as the primary run, describe trees **by rule only (never by tree ID)**, and are **secondary** (they do not replace the primary result or alter the `M4 vs M2` non-inferiority decision).
 
-1. **Defect-area thresholds:** Re-evaluate at **20%** and **40%** ArborSonic defect-area cut-offs (`threshold_pct = 20`, `threshold_pct = 40`).
-2. **Report-derived labels only:** Restrict evaluation (and/or re-fit sensitivity check) to trees whose label comes from ArborSonic Word reports (`label_source == "report"`).
-3. **Flagged picture slices removed:** Exclude trees whose 30% label relies on an exported 3D tomogram picture slice flagged as edge-on or geometrically distorted.
-4. **Non-standard scan heights removed:** Exclude the subset of trees scanned before Dr Hrdina standardized common ArborSonic scan heights.
-5. **By main genus and by label source:** Stratified reporting of `recall@30%`, `PR-AUC`, and `ROC-AUC` across major genera (where sample size and both classes allow) and across label sources (Word reports, stored 2D images, exported 3D pictures).
-6. **Leave-one-site-out (LOSO, exploratory):** Train on all sites except one and evaluate on the held-out site to characterize cross-locality generalization (reported strictly as exploratory due to only 4 sites, two of which are tiny).
+### 8.1 Bearing Sensitivity Analysis (Saee's Decision, 2026-12-23 — *NOT yet team-approved*)
+- **Rule:** Remove **ONLY the bearing values (`azimuth_deg`)** of the **24 manually checked views** (out of `858` available views) flagged with **`image_quality_flag = "azimuth_from_manual_ring0"`** in `views.csv`. Keep those 24 views, their photos, their trees, labels, and all other fields.
+- **Verified code trace & contract finding:**
+  - `azimuth_from_manual_ring0` is stored in `views.csv` under `image_quality_flag` (`src/treescreen/data/hrdina.py`); it is view-level metadata, not a tree label.
+  - `azimuth_deg` **is used** in `src/treescreen/features/assemble.py` → `src/treescreen/features/lean.py` (`fit_lean` and `view_lean_deg`). When `azimuth_deg` is `NaN`, `fit_lean` excludes only that view from the lean fit (`use = usable & np.isfinite(kappa) & np.isfinite(az)`) without dropping the view row, and `cue_lambda` becomes `NaN` with `q_lambda = 0`.
+  - **Contract blocker identified (requires Avani/Tanish change — not modified here):** Both `src/treescreen/features/store.py` (line 278) and `src/treescreen/interfaces/formats.py` (line 256, `nullable=False`) **currently reject `NaN` values in `azimuth_deg`**. Therefore, executing this sensitivity run end-to-end requires a small agreed update in Avani's feature/interface validation (or an agreed sensitivity-only override flag for `assemble.py`/`store.py`/`formats.py`) that permits `NaN` `azimuth_deg` without dropping the view row.
+- **Protocol:** Keep identical `folds.csv`, seeds, settings, and metrics as the primary run. Refit everything that depends on bearings (the Eq. A lean fit and downstream models) **strictly inside the folds**. Report primary and sensitivity values side by side with their paired difference and 2,000-group block-bootstrap 95% intervals.
+- **Execution status:** **Specified; real-data run pending OSF registration and interface/validator update for nullable `azimuth_deg` in sensitivity mode.**
+
+### 8.2 Other Pre-Specified Sensitivity Runs
+1. **Defect-area thresholds:** Re-evaluate at **20%** and **40%** (`threshold_pct = 20`, `threshold_pct = 40`).
+2. **Report-derived labels only:** Restrict to trees labelled from ArborSonic Word reports (`label_source == "report"`).
+3. **Flagged picture slices removed:** Exclude trees whose 30% label relies on a slice flagged `thin` or `odd_shape`.
+4. **Non-standard scan heights removed:** Exclude trees scanned before common ArborSonic scan heights were fixed (`StemShape == excluded` subset with photos).
+5. **By main genus and by label source:** Stratified reporting where sample size and both classes allow.
+6. **Leave-one-site-out (LOSO, exploratory):** Cross-site generalisation check (exploratory only due to only 4 sites, two very small).
 
 ---
 
-## 9. Exclusions, Data Handling, and Security Rules
+## 9. Exclusions, Data Handling, and Reproducibility
 
-- **Photo filtering:** Only `Pred` (pre-chalk-marking) photos enter feature extraction and embeddings. `Po` (post-marking), `Okoli`, and `Koruna` photo sets are excluded upstream and rejected if present in `masks.csv`.
-- **Uncertain labels:** Trees with `label_status == "uncertain"` are excluded from `folds.csv`, training, and primary evaluation.
-- **Banned model inputs (`docs/interfaces.md` §4 / CR-3 §6.3):** `severity`, `decay*`, `felled`/`felling*`, `tomograph_levels`, `label_source`, `compromised_pct`, `tof_*`, `layers_height_m_pct`, `stem_shape`, `group_id`, `site_id`, `site`, `locality`, `circuit`, `street_block_id`, `ward_id`, `survey_date`, `capture_date`, `date`, and any scan-derived quantity other than `dbh_cm` from circumference. Enforced fail-closed by `check_no_banned_inputs` and the CV runner.
-- **Missing covariates & views:** Missing `height_m` or `dbh_cm` values in `context.csv` are imputed strictly inside `fit(train)` using training-fold trees only. Unusable views (`mask == False`) carry `NaN` cues and `q = 0`.
-- **Reproducibility:** `base_seed = 12345`; per-repeat seeds derived via SHA-256 (`derive_seed`). Every run writes `run_metadata.json` containing `git_commit`, `git_dirty`, `config`, `config_hash`, `labels_sha256`, `folds_sha256`, provenance notice, and package versions. Per-tree predictions stay in Tanish's Drive / git-ignored directories.
+- **Photo & label rules:** `Pred` photos only (`Po`, `Okoli`, `Koruna` excluded upstream; `Po` mask paths refused fail-closed in `cv_runner.py`). `uncertain` labels excluded from `folds.csv` and primary evaluation.
+- **Banned model inputs (`docs/interfaces.md` §4 / CR-3 §6.3):** `severity`, `decay*`, `felled`/`felling*`, `tomograph_levels`, `label_source`, `compromised_pct`, `tof_*`, `layers_height_m_pct`, `stem_shape`, `group_id`, `site_id`, `site`, `locality`, `circuit`, `street_block_id`, `ward_id`, `survey_date`, `capture_date`, `date`, and any scan-derived quantity except `dbh_cm` from circumference. *(Note: `docs/reviews/step0_tanish_review.md` defect D1 flags additional column names `y_30`, `y_20`, `y_40`, `defect_max_pct`, etc. to add to `BANNED_INPUT_COLUMNS` in a Step 0 follow-up PR.)*
+- **Reproducibility commands (verified against script `argparse` definitions):**
+  ```powershell
+  # 1. Build Step 0 tables (private Drive) — scripts/19_build_step0_tables.py
+  python scripts/19_build_step0_tables.py --trees-info <Trees-info.xlsx> --labels <labels_v3.csv> --tomo <01-Improved> --out <BUNDLE_DIR>
+
+  # 2. Generate 5x5x4 nested grouped folds — scripts/19_make_folds.py
+  python scripts/19_make_folds.py --groups <BUNDLE_DIR>\groups.csv --labels <BUNDLE_DIR>\labels.csv --out <BUNDLE_DIR>\folds.csv --repeats 5 --outer-folds 5 --inner-folds 4 --seed 12345
+
+  # 3. Run nested CV (or add --shuffle global / --shuffle within_group) — scripts/20_run_cv.py
+  python scripts/20_run_cv.py --bundle <BUNDLE_DIR> --out outputs\<run_id> --run-id <run_id> --model <id_or_module:Factory> --seed 12345 --budget 0.30 --n-boot 2000 --evaluate
+
+  # 4. Standalone evaluation / sensitivity re-scoring — scripts/21_evaluate.py
+  python scripts/21_evaluate.py --predictions outputs\<run_id>\predictions.csv --labels <BUNDLE_DIR>\labels.csv --groups <BUNDLE_DIR>\groups.csv --out outputs\<run_id>\eval --budget 0.30 --n-boot 2000 --seed 12345 --ni-margin -0.05
+  ```
+- **Run artifacts (git-ignored `outputs/` / Drive only):** `predictions.csv`, `run_metadata.json` (`git_commit`, `git_dirty`, `config`, `config_hash`, `labels_sha256`, `folds_sha256`, `package_versions`), `effective_labels.csv` (when shuffled), and `eval/{summary_metrics.csv, per_repeat_metrics.csv, bootstrap_cis.csv, paired_comparisons.csv, subgroup_metrics.csv, evaluation_summary.json, reliability_<model>.csv}`.
 
 ---
 
-## 10. Counts and Class Distributions
+## 10. Prior Knowledge Statement
 
-### 10.1 Provisional Aggregates (`IMPLEMENTATION_PLAN.md` §7)
-*(All figures below are **provisional, to be confirmed by T9**; per-tree data remain in Drive.)*
-
-- Sheet records: **280** trees; **279** labelled, **1** uncertain *(provisional, to be confirmed by T9)*.
-- Decayed ($\ge 30\%$): **87 of 279 (31%)**; **86 of 274** labelled trees with photos *(provisional, to be confirmed by T9)*.
-- Label sources: **123** Word reports, **12** stored 2D tomogram images, **144** exported 3D tomogram pictures *(provisional, to be confirmed by T9)*.
-- Validation groups: **33** groups (7 rope-park circuits, 24 Mašťov survey dates, Karlovy Vary, Hory) *(provisional, to be confirmed by T9)*.
-
-### 10.2 T9 Confirmation Placeholders
-*(Every count below must be supplied by Tanish under T9 before Stage B sign-off and OSF registration. No values are estimated here.)*
-
-| ID | Exact Value Needed | Source | Status |
-|---|---|---|---|
-| `T9-C01` | Final analysed trees ($N$) and decayed count ($P$, %) matching `labels.csv` / `context.csv` | Tanish (T9) | PLACEHOLDER — PENDING T9 |
-| `T9-C02` | Trees excluded from primary analysis, broken down by exclusion reason (no photos, uncertain label, playground scans, etc.) | Tanish (T9) | PLACEHOLDER — PENDING T9 |
-| `T9-C03` | Counts ($n$) and decayed counts ($p$, %) by `site_id` (Mašťov, Svatý Linhart rope park, Karlovy Vary, Hory) | Tanish (T9) | PLACEHOLDER — PENDING T9 |
-| `T9-C04` | Counts ($n$) and decayed counts ($p$, %) by `survey_period` (month / site-month strata) | Tanish (T9) | PLACEHOLDER — PENDING T9 |
-| `T9-C05` | Counts ($n$) and decayed counts ($p$, %) by botanical `genus` | Tanish (T9) | PLACEHOLDER — PENDING T9 |
-| `T9-C06` | Counts ($n$) and decayed counts ($p$, %) by `leaf_type` (`broadleaf`, `conifer`) | Tanish (T9) | PLACEHOLDER — PENDING T9 |
-| `T9-C07` | Counts ($n$) and decayed counts ($p$, %) by `label_source` (Word report, stored 2D image, exported 3D picture) | Tanish (T9) | PLACEHOLDER — PENDING T9 |
-| `T9-C08` | Sensitivity subset counts ($n$ and $p$): 20% threshold, 40% threshold, report-only, flagged-slice-excluded, non-standard-scan-height-excluded | Tanish (T9) | PLACEHOLDER — PENDING T9 |
-| `T9-C09` | Group size distribution across the 33 groups (min, median, IQR, max trees per group, and min/max decayed per group) | Tanish (T9) | PLACEHOLDER — PENDING T9 |
+When this analysis plan was finalised (23 December 2026), **aggregate outcome counts by site** (`stage1_counts.md`, 280 workbook / 279 labelled / 143 usable / 136 left out and decayed counts per site) and **aggregate orientation coverage by month** (`hrdina_aidecay.md`) were known to the authors. Per Saee on **23 December 2026**, **no model had been run on the real dataset and no real-data model results had been seen**. All software verification to date used synthetic data only.
 
 ---
 
 ## 11. Limitations
 
-- **Small sample size:** With ~274–279 labelled trees, 95% confidence intervals on AUC span roughly $\pm 0.07$ and only ranking gains of roughly **$\ge 0.05\text{–}0.07$ AUC** are detectable. Subtle differences between gated models (`M1`–`M4`) or quantum vs. classical gates are unlikely to be resolved statistically.
-- **Site and season confounding:** Decay rates differ markedly across sites and survey months, while outdoor RGB photographs capture foliage, lighting, bark moisture, and site cues.
-- **Unknown tree-selection process:** The source dataset does not document how trees were chosen for ArborSonic scanning (ingestion assumes $p = 1$); external validity to general park populations is unknown.
-- **Unvalidated device-estimate label from three sources:** Labels combine ArborSonic Word reports, stored 2D tomogram images, and 3D exported pictures without destructive tree felling to verify true cross-sectional wood decay.
-- **Czech park trees only:** All trees come from Czech parks/circuits; **no generalization claim can be made for Mumbai street trees** or urban paved tree pits.
-- **No thermal imagery or sealing variation:** `tau` and `s` are inactive, so the original RGB+thermal+sealing hypothesis is not tested in this study.
-- **Photo spiral vs. fixed 6 bearings:** Real photos come from continuous spiral acquisition rather than fixed 60° bearings, introducing view-selection and camera-distance variability.
-- **Within-repeat OOF pooling:** Computing metrics on pooled out-of-fold predictions assumes outer-fold scores are comparably scaled within a repeat.
+- **Small sample size:** Only `143` usable trees (`39` decayed) in `stage1_dataset_v3`; intervals will be wide and subtle differences between gated models (`M1`–`M4`) are unlikely to be resolved statistically.
+- **Photo-selection bias:** Left-out trees have higher decay prevalence (`35.3%` vs. `27.3%`), with the largest gap among the two large sites in `lanovy-park` (`26.5%` vs. `15.0%`), and April/July/September 2022 are under-represented (`CR-4`).
+- **Agent reference outlines (`CR-5`):** No human annotator was available; the 116 reference outlines are good to roughly `5–10 px` and detect gross segmentation failures only.
+- **Site and season confounding; unknown tree-selection process (`p_i = 1` assumed).**
+- **Unvalidated device-estimate label from three sources; Czech park trees only (no Mumbai claim); no thermal (`tau`) or sealing (`s`).**
+- **Scan-derived `dbh_cm`** from `.f3d` geometry rather than field tape at `1.30 m`.
 
 ---
 
-## 12. Decisions Requiring Team Agreement
+## 12. Open Items, Conflicts, and Remaining Placeholders
 
-All four members (Tanish, Avani, Saee, Aashka) must resolve and record agreement on the items below during the two-day review (`docs/analysis_plan_review.md`) before Gate 1 / OSF registration:
+### 12.1 Known Conflicts Across Study Documents (Team Decision Required)
+1. **Conflict 1 — `B1-cov` vs. "beyond site and survey period" claim:** `IMPLEMENTATION_PLAN.md` §6 and `docs/interfaces.md` §4 exclude `site_id` / `survey_date` from `B1-cov` and ban them as model inputs. This plan uses the narrower claim (cannot claim value beyond site/season from `M0 vs B1-cov` alone).
+2. **Conflict 2 — Fixed `M0` vs. inner-fold selection between `M0` and `B3`:** Built to `IMPLEMENTATION_PLAN.md` §6 (`M0` primary photo model, `B3` baseline).
+3. **Conflict 3 — Continuous defect % vs. binary `y_30`:** `labels.csv` provides binary `decayed` only; continuous defect % is banned in `formats.py`.
 
-### 12.1 Known Conflicts Across Study Documents
-1. **Conflict 1 — Context baseline (`B1-cov`) vs. "beyond site and survey period" claim:**
-   - *Background doc:* Frames the main question as whether photos add value "beyond species, size, site and survey period" and places site and survey period inside the context model.
-   - *`IMPLEMENTATION_PLAN.md` §6 & `docs/interfaces.md` §4:* `B1-cov` includes only (`genus`, `leaf_type`, `height_m`, `dbh_cm`), and `site_id` / `survey_date` are enforced banned inputs.
-   - *Current build & draft plan:* Built to `IMPLEMENTATION_PLAN.md`; §1.1 uses the narrower claim (cannot claim value beyond site and survey period from `M0 vs B1-cov` alone). Team must confirm whether to keep this narrower framing or formally amend `B1-cov` and `docs/interfaces.md`.
-2. **Conflict 2 — Fixed `M0` vs. competing photo model (`M0` vs. frozen image network) inside inner folds:**
-   - *Background doc:* Proposes choosing between `M0` and a frozen pretrained image network (`B3`) inside training folds as the photo model.
-   - *`IMPLEMENTATION_PLAN.md` §6:* Names `M0` as the photo model and `B3` as a baseline.
-   - *Current build & draft plan:* `M0` is evaluated as the primary photo model and `B3` as a baseline; team must confirm.
-3. **Conflict 3 — Training on continuous defect % vs. binary 30% label:**
-   - *Background doc:* Proposes training models on continuous defect % and judging on the 30% cut-off.
-   - *`docs/interfaces.md` §2.3 (`labels.csv`):* Provides only binary `decayed` (`0`/`1`) and `threshold_pct`; continuous defect % is listed in `BANNED_INPUT_COLUMNS` (`compromised_pct`, `compromised_fraction`). (`docs/decisions/CR-3-real-data-rescope.md` is not yet merged onto `main` / `eval/grouped-cv`, currently on `data/hrdina-ingest`.)
-   - *Current build & draft plan:* Uses binary `decayed` from `labels.csv` (`TrainData.y`). Do not add continuous targets unless agreed and updated via Step 0 interface PR.
+### 12.2 Proposed Evaluation Defaults (S4) Awaiting All-Four Approval
+- Top-$\lceil 0.30 \times N \rceil$ budget cut with uniform expected tie recall; per-repeat pooled OOF averaging across 5 repeats; 2,000-resample group block bootstrap (95% percentile, skipping/counting single-class resamples); probability-only calibration; `PR-AUC` inner-fold selection metric.
 
-### 12.2 Proposed Evaluation Defaults (S4) Awaiting Agreement
-- **Budget cut & tie rule:** Top $\lceil 0.30 \times N \rceil$ trees with uniform expected recall for ties at the cut.
-- **Repeat aggregation:** Metrics computed per repeat on pooled OOF predictions, then averaged over the 5 repeats.
-- **Block bootstrap:** $2{,}000$ resamples of whole groups, 95% percentile intervals, fixed seed `12345`, skipping and counting single-class resamples.
-- **Calibration scope:** Brier score, calibration intercept/slope, calibration-in-the-large, ECE, and 10-bin reliability table computed only for models configured as probability outputs.
-- **Inner-fold selection metric:** `PR-AUC` default (over `recall@30%` or `ROC-AUC`).
+### 12.3 Undecided Methodology & Gate Items (All-Four Approval Required)
+- **Bearing sensitivity execution details:** Approve nullable `azimuth_deg` update in `store.py`/`formats.py` (Avani/Tanish) for sensitivity mode only (§8.1).
+- **Gate 2 segmentation IoU bar** (revised in light of `CR-5` agent outlines: gross failures only vs. numeric bar).
+- **K5 season-probe action rule** (Options 1–3, §7).
+- **I2 global-shuffle pass band** (proposed `[0.40, 0.60]`).
+- **DR-63:** $H_1$ test directionality (one-sided vs. two-sided) and Holm family for secondary contrasts.
+- **Open DRs:** DR-31 (QAE circuit, Aashka/Saee), DR-40 (`B3` backbone), DR-47/48/51/52–62.
 
-### 12.3 Undecided Methodology & Gate Items
-- **Gate 2 segmentation IoU bar** (Option A vs. Option B in §6.1).
-- **Season probe decision rule** (Option 1 vs. 2 vs. 3 in §7.3).
-- **I2 global-shuffle pass band** (proposed $[0.40, 0.60]$ vs. $[0.35, 0.65]$ in §6.3).
-- **DR-63 details:** Exact $H_1$ test directionality (one-sided vs. two-sided) and Holm multiple-comparison family if secondary contrasts beyond `M0 vs B1-cov` and `M4 vs M2` are formally tested.
-- **Open DRs:** DR-31 (QAE circuit, Aashka/Saee), DR-40 (`B3` frozen backbone), DR-47/48/51/52–62 (detector soundness, held-back scheme, gate parameterisation, class weighting/calibration).
+### 12.4 Remaining Human-Supplied Placeholders (Aggregate Only)
+
+| ID | Exact Value Needed | Owner | Status |
+|---|---|---|---|
+| `P-G01` | Number of validation groups populated among the **143 usable trees** (out of the 33 groups in the 279/274-tree Step 0 tables) and min/median/max usable trees per group | Tanish | PENDING |
+| `P-C01` | Counts (`n`, decayed) by **survey period**, **genus**, **leaf type**, and **label source** restricted to the **143 usable trees** | Tanish | PENDING |
+| `P-S01` | Sensitivity subset counts (`n`, decayed) among the 143 usable trees: `20%`, `40%`, report-only, flagged-slice-excluded, non-standard-scan-height-excluded | Tanish | PENDING |
+| `P-I01` | Reconciling I2 real-data global-shuffle dry run timing with the rule "no model fit on real labels before OSF registration" (see S8 note) | Saee + Tanish + Team | PENDING |
