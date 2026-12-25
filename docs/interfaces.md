@@ -127,15 +127,13 @@ Helpers: `treescreen.interfaces.masks` (`read_mask`, `write_mask`, `labelme_to_m
 
 Rules: `mask = False` ⇒ every cue NaN and every q = 0; NaN cue ⇒ q = 0; every tree has exactly slots 0–5. Extra columns are not allowed, so trunk boxes and other extras go in other files.
 
-Written for the real-data study by `scripts/03_extract_features.py --config configs/features_park.yaml` (`treescreen.features.park`, definitions in `feature_spec.md` §10).
-
 `features_trees.parquet`: `tree_id`, `lean_tx`, `lean_ty` (NaN unless `lean_valid`), `lean_valid` (bool), `n_usable_views` (0–6), `data_provenance`.
 
 Manifest keys: `interfaces_version`, `cue_set`, `cue_order` (must equal the cue set), `data_provenance`, `segmentation_backend`.
 
 ### 2.7 Embeddings (Avani, V5)
 
-`embeddings/embeddings.parquet`: one row per **usable view**. Columns `tree_id`, `view_id`, `view_slot`, then `emb_000` … `emb_{D−1}` (float32, finite), then `data_provenance`. `embedding_manifest.json` keys: `interfaces_version`, `model_name` (e.g. `dinov2_vits14`), `weights`, `dim` (= D), `crop_rule`, `data_provenance`. A model averages or attends over a tree's rows itself; trees with no usable view have no rows. Written by `scripts/22_extract_embeddings.py` (`treescreen.features.embeddings`: masked square trunk crops, frozen DINOv2, cached per view).
+`embeddings/embeddings.parquet`: one row per **usable view**. Columns `tree_id`, `view_id`, `view_slot`, then `emb_000` … `emb_{D−1}` (float32, finite), then `data_provenance`. `embedding_manifest.json` keys: `interfaces_version`, `model_name` (e.g. `dinov2_vits14`), `weights`, `dim` (= D), `crop_rule`, `data_provenance`. A model averages or attends over a tree's rows itself; trees with no usable view have no rows.
 
 ### 2.8 `predictions.csv` — out-of-fold scores (written by the runner, S3)
 
@@ -182,7 +180,7 @@ Rules:
 4. Use `train.seed` for all randomness, so runs repeat exactly.
 5. `build_fold` re-checks that no input table holds a banned column (§4).
 
-`run_local_cv(factory, bundle, run_id=...)` loops over every repeat and outer fold and returns a valid `predictions.csv` table. It is enough for development until Saee's runner (S3) is merged. `RandomScoreModel` is a reference model (seeded random scores, expected AUC ≈ 0.5) for dry runs. Baseline B3 (`treescreen.baselines.B3EmbeddingCovariates`: tree-mean embedding + covariates, PCA + logistic regression, C tuned on inner folds) is a full example of a model written to this interface.
+`run_local_cv(factory, bundle, run_id=...)` loops over every repeat and outer fold and returns a valid `predictions.csv` table. It is enough for development until Saee's runner (S3) is merged. `RandomScoreModel` is a reference model (seeded random scores, expected AUC ≈ 0.5) for dry runs.
 
 ## 4. Banned model inputs (CR-3 §6.3, enforced in code)
 

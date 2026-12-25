@@ -58,7 +58,6 @@ class ManualMaskSegmenter:
             return empty_masks(shape, self.name, "manual_trunk_mask_missing")
         masks: dict[str, np.ndarray] = {}
         notes: list[str] = []
-        cue_file = manual_mask_path(self.data_root, self.masks_dir, tree_id, view_id, "cue")
         for kind in MASK_KINDS:
             p = manual_mask_path(self.data_root, self.masks_dir, tree_id, view_id, kind)
             if p.exists():
@@ -75,5 +74,4 @@ class ManualMaskSegmenter:
             sealed_surface=masks["sealed"],
             backend=self.name,
             notes=notes,
-            cue_measured=cue_file.exists(),
         )

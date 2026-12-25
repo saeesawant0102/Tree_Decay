@@ -72,31 +72,6 @@ class TreeSpec:
     cue_height_m: float = 2.5
     cue_half_height_m: float = 0.35
     cue_width_frac: float = 0.6  # cue ellipse half-width as a fraction of trunk half-width
-    # Park cues (V3). Defaults reproduce the original circular, flare-free trunk exactly.
-    flare: float = (
-        0.0  # extra radius at the ground, relative: r(z) = R (1 + flare e^(-z / flare_decay_m))
-    )
-    flare_decay_m: float = 0.3
-    ellipse_ratio: float = 1.0  # cross-section semi-axes R*sqrt(k) and R/sqrt(k)
-    ellipse_angle_deg: float = 0.0  # orientation of the long axis, from east, counter-clockwise
-
-
-def radius_at(spec: TreeSpec, z: float) -> float:
-    """Mean-radius scale of the cross-section at height z (m)."""
-    return spec.radius_m * (1.0 + spec.flare * math.exp(-z / spec.flare_decay_m))
-
-
-def true_beta(spec: TreeSpec, flare_h: float = 0.3, breast_h: float = 1.3) -> float:
-    """Exact basal-flare cue: width(0.3 m) / width(1.3 m) - 1 (same in every view)."""
-    return radius_at(spec, flare_h) / radius_at(spec, breast_h) - 1.0
-
-
-def dbh_m(spec: TreeSpec, breast_h: float = 1.3) -> float:
-    """Circumference at breast height / pi (Ramanujan's ellipse perimeter)."""
-    r = radius_at(spec, breast_h)
-    a, b = r * math.sqrt(spec.ellipse_ratio), r / math.sqrt(spec.ellipse_ratio)
-    h = ((a - b) / (a + b)) ** 2
-    return math.pi * (a + b) * (1 + 3 * h / (10 + math.sqrt(4 - 3 * h))) / math.pi
 
 
 def eq_a_t(spec: TreeSpec) -> tuple[float, float]:
@@ -174,16 +149,12 @@ def render_view(
     trunk_b = np.zeros((h, w), bool)
     phis = np.linspace(0, 2 * math.pi, 48, endpoint=False)
     zs = np.linspace(0.0, spec.height_m, 41)
-    if spec.flare:
-        zs = np.union1d(zs, np.linspace(0.0, 2.0, 81))  # resolve the flare profile
-    k = math.sqrt(spec.ellipse_ratio)
-    rot = math.radians(spec.ellipse_angle_deg)
-    ex = k * np.cos(phis) * math.cos(rot) - np.sin(phis) / k * math.sin(rot)
-    ey = k * np.cos(phis) * math.sin(rot) + np.sin(phis) / k * math.cos(rot)
     prev = None
     for z in zs:
         centre = np.array([z * spec.t_east, z * spec.t_north, z])
-        ring = centre + radius_at(spec, z) * np.column_stack([ex, ey, np.zeros_like(phis)])
+        ring = centre + spec.radius_m * np.column_stack(
+            [np.cos(phis), np.sin(phis), np.zeros_like(phis)]
+        )
         pts = _project(ring, c, d, r, u, cam)
         if prev is not None:
             _fill_convex_exact(trunk_b, np.vstack([prev, pts]))

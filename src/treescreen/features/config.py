@@ -14,9 +14,8 @@ import yaml
 from treescreen.common.config import ConfigError
 
 FEATURE_SCHEMA_VERSION: str = "0.1.0-provisional"
-SEGMENTATION_BACKENDS: tuple[str, ...] = ("color_threshold", "manual", "sam")
-PLANNED_SEGMENTATION_BACKENDS: tuple[str, ...] = ("mask2former",)
-CUE_SET_NAMES: tuple[str, ...] = ("mumbai_v1", "park_rgb_v1")
+SEGMENTATION_BACKENDS: tuple[str, ...] = ("color_threshold", "manual")
+PLANNED_SEGMENTATION_BACKENDS: tuple[str, ...] = ("sam", "mask2former")
 T_REF_METHODS: tuple[str, ...] = ("background_median", "none")
 REGISTRATION_METHODS: tuple[str, ...] = ("assumed_coaligned", "phase_correlation")
 
@@ -33,22 +32,11 @@ class ColorThresholdConfig:
 
 
 @dataclass(frozen=True)
-class SamConfig:
-    checkpoint: str = ""  # path to the SAM weights (Drive / Colab); never in Git
-    model_type: str = "vit_b"
-    device: str = "cpu"
-    classical_prompts: bool = (
-        True  # seed prompts from the classical mask when it looks like a trunk
-    )
-
-
-@dataclass(frozen=True)
 class SegmentationConfig:
     backend: str = "color_threshold"
     manual_masks_dir: str = "annotations/masks"
     min_trunk_area_px: int = 40
     color_threshold: ColorThresholdConfig = field(default_factory=ColorThresholdConfig)
-    sam: SamConfig = field(default_factory=SamConfig)
 
 
 @dataclass(frozen=True)
@@ -94,20 +82,6 @@ class QualityConfig:
 
 
 @dataclass(frozen=True)
-class ParkConfig:
-    """Cue set park_rgb_v1 (CR-3 §4.3). Heights in metres above the trunk base."""
-
-    breast_height_m: float = 1.3
-    flare_height_m: float = 0.3
-    omega_height_m: float = 1.0
-    defect_band_m: tuple[float, float] = (0.0, 2.0)
-    width_window_frac: float = 0.02  # half-window (fraction of trunk height) for width medians
-    scale_iterations: int = 20
-    min_views_omega: int = 4  # leave-one-out ellipse needs 3 other views
-    masks_dir: str = "interim/masks/sam"  # precomputed trunk masks read by the park extractor
-
-
-@dataclass(frozen=True)
 class OutputsConfig:
     processed_dir: str = "processed"
     interim_dir: str = "interim"
@@ -120,13 +94,11 @@ class FeatureConfig:
     feature_schema_version: str = FEATURE_SCHEMA_VERSION
     paths_config: str = "configs/paths.yaml"
     primary_sessions_only: bool = True
-    cue_set: str = "mumbai_v1"
     segmentation: SegmentationConfig = field(default_factory=SegmentationConfig)
     ground_plane: GroundPlaneConfig = field(default_factory=GroundPlaneConfig)
     lean: LeanConfig = field(default_factory=LeanConfig)
     thermal: ThermalConfig = field(default_factory=ThermalConfig)
     quality: QualityConfig = field(default_factory=QualityConfig)
-    park: ParkConfig = field(default_factory=ParkConfig)
     outputs: OutputsConfig = field(default_factory=OutputsConfig)
 
     def to_dict(self) -> dict[str, Any]:
@@ -180,15 +152,6 @@ def validate_feature_config(cfg: FeatureConfig) -> None:
         )
     if backend not in SEGMENTATION_BACKENDS:
         raise ConfigError(f"Unknown segmentation backend '{backend}'.")
-    if cfg.cue_set not in CUE_SET_NAMES:
-        raise ConfigError(f"Unknown cue_set '{cfg.cue_set}'; expected one of {CUE_SET_NAMES}.")
-    pk = cfg.park
-    if not 0 < pk.flare_height_m < pk.omega_height_m < pk.breast_height_m:
-        raise ConfigError("park heights must satisfy 0 < flare < omega < breast height.")
-    if pk.min_views_omega < 4:
-        raise ConfigError(
-            "park.min_views_omega must be >= 4 (leave-one-out ellipse needs 3 others)."
-        )
     if cfg.thermal.t_ref_method not in T_REF_METHODS:
         raise ConfigError(f"Unknown thermal.t_ref_method '{cfg.thermal.t_ref_method}'.")
     if cfg.thermal.registration not in REGISTRATION_METHODS:

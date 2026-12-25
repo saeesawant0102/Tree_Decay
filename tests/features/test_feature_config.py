@@ -34,35 +34,13 @@ def test_unknown_key_is_rejected(tmp_path: Path) -> None:
         load_feature_config(p)
 
 
-def test_planned_backend_raises_not_implemented() -> None:
+@pytest.mark.parametrize("backend", ["sam", "mask2former"])
+def test_planned_backends_raise_not_implemented(backend: str) -> None:
     cfg = FeatureConfig()
     with pytest.raises(ConfigError, match="PLANNED"):
         validate_feature_config(
-            replace(cfg, segmentation=replace(cfg.segmentation, backend="mask2former"))
+            replace(cfg, segmentation=replace(cfg.segmentation, backend=backend))
         )
-
-
-def test_sam_backend_requires_checkpoint_when_built(tmp_path) -> None:
-    from treescreen.features.segmentation import build_segmenter
-
-    cfg = FeatureConfig()
-    sam = replace(cfg, segmentation=replace(cfg.segmentation, backend="sam"))
-    validate_feature_config(sam)  # a park config may name sam and only read existing masks
-    with pytest.raises(ConfigError, match="checkpoint"):
-        build_segmenter(sam, tmp_path)
-    missing = replace(
-        sam.segmentation, sam=replace(sam.segmentation.sam, checkpoint=str(tmp_path / "x.pth"))
-    )
-    with pytest.raises(FileNotFoundError):
-        build_segmenter(replace(sam, segmentation=missing), tmp_path)
-
-
-def test_cue_set_and_park_heights_validated() -> None:
-    cfg = FeatureConfig()
-    with pytest.raises(ConfigError, match="cue_set"):
-        validate_feature_config(replace(cfg, cue_set="thermal_only"))
-    with pytest.raises(ConfigError, match="flare"):
-        validate_feature_config(replace(cfg, park=replace(cfg.park, flare_height_m=1.5)))
 
 
 def test_invalid_choices_raise() -> None:

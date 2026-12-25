@@ -21,6 +21,7 @@ import pandas as pd
 
 from treescreen.common.seeds import derive_seed
 from treescreen.data.schema import SCHEMA_VERSION, derive_all_labels
+from treescreen.interfaces import formats as F
 
 SPLIT_METHOD_NAME = "greedy_stratified_group_kfold_v1_provisional"
 
@@ -374,3 +375,181 @@ def save_splits_json(
     with out_path.open("w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, sort_keys=True)
     return out_path
+
+
+# ---------------------------------------------------------------------------
+# Step 0 / S2: repeated nested grouped folds from groups.csv (folds.csv)
+# ---------------------------------------------------------------------------
+
+
+def _assign_groups_balanced(
+    group_to_trees: dict[str, list[str]],
+    n_folds: int,
+    seed: int,
+) -> dict[str, int]:
+    """Deterministically assign whole groups to ``n_folds`` without using labels.
+
+    Independent of input row order: groups are canonically sorted before the
+    seeded permutation. Guarantees at least one group per fold whenever
+    ``len(group_to_trees) >= n_folds``.
+    """
+    n_groups = len(group_to_trees)
+    if n_groups < n_folds:
+        raise ValueError(
+            f"Too few groups: need at least {n_folds} groups for {n_folds} folds, got {n_groups}."
+        )
+    rng = np.random.default_rng(seed)
+    sorted_groups = sorted(group_to_trees.keys())
+    order = rng.permutation(n_groups)
+    permuted = [sorted_groups[int(idx)] for idx in order]
+
+    fold_of: dict[str, int] = {}
+    fold_trees = [0] * n_folds
+    fold_groups = [0] * n_folds
+
+    for f, g in enumerate(permuted[:n_folds]):
+        fold_of[g] = f
+        fold_trees[f] += len(group_to_trees[g])
+        fold_groups[f] += 1
+
+    for g in permuted[n_folds:]:
+        tie_breaks = [float(rng.random()) for _ in range(n_folds)]
+        best_f = min(
+            range(n_folds),
+            key=lambda f: (fold_trees[f], fold_groups[f], tie_breaks[f]),
+        )
+        fold_of[g] = best_f
+        fold_trees[best_f] += len(group_to_trees[g])
+        fold_groups[best_f] += 1
+
+    return fold_of
+
+
+def make_repeated_grouped_folds(
+    groups: pd.DataFrame,
+    labels: pd.DataFrame | None = None,
+    *,
+    n_repeats: int = 5,
+    n_outer_folds: int = 5,
+    n_inner_folds: int = 4,
+    base_seed: int = 12345,
+) -> pd.DataFrame:
+    """Generate Step 0 ``folds.csv`` from ``groups.csv`` using group membership only.
+
+    Parameters
+    ----------
+    groups:
+        Validated Step 0 ``groups.csv`` table (``tree_id``, ``group_id``, ``site_id``,
+        ``data_provenance``).
+    labels:
+        Optional Step 0 ``labels.csv`` table. Only ``label_status == 'labelled'``
+        is checked to exclude ``uncertain`` trees; ``decayed`` values are never read.
+    n_repeats:
+        Number of repeats (default 5 per CR-3).
+    n_outer_folds:
+        Number of outer grouped folds per repeat (default 5 per CR-3).
+    n_inner_folds:
+        Number of nested inner grouped folds per outer training partition (default 4).
+    base_seed:
+        Base integer seed used to derive deterministic per-repeat seeds.
+    """
+    if isinstance(n_repeats, bool) or int(n_repeats) < 1:
+        raise ValueError(f"n_repeats must be >= 1, got {n_repeats!r}")
+    if isinstance(n_outer_folds, bool) or int(n_outer_folds) < 2:
+        raise ValueError(f"n_outer_folds must be >= 2, got {n_outer_folds!r}")
+    if isinstance(n_inner_folds, bool) or int(n_inner_folds) < 2:
+        raise ValueError(f"n_inner_folds must be >= 2, got {n_inner_folds!r}")
+    if isinstance(base_seed, bool) or int(base_seed) < 0:
+        raise ValueError(f"base_seed must be a non-negative integer, got {base_seed!r}")
+
+    n_repeats = int(n_repeats)
+    n_outer_folds = int(n_outer_folds)
+    n_inner_folds = int(n_inner_folds)
+    base_seed = int(base_seed)
+
+    if not isinstance(groups, pd.DataFrame) or groups.empty:
+        raise ValueError("groups table must be a non-empty DataFrame.")
+
+    g_errs = F.validate_groups(groups)
+    if g_errs:
+        raise ValueError("Invalid groups table:\n  " + "\n  ".join(g_errs))
+
+    active_groups = groups[["tree_id", "group_id"]].copy()
+    active_groups["tree_id"] = active_groups["tree_id"].astype(str)
+    active_groups["group_id"] = active_groups["group_id"].astype(str)
+
+    if labels is not None:
+        if not isinstance(labels, pd.DataFrame) or labels.empty:
+            raise ValueError("labels table must be a non-empty DataFrame when provided.")
+        l_errs = F.validate_labels(labels)
+        if l_errs:
+            raise ValueError("Invalid labels table:\n  " + "\n  ".join(l_errs))
+        grp_ids = set(active_groups["tree_id"])
+        lab_ids = set(labels["tree_id"].astype(str))
+        missing_in_labels = sorted(grp_ids - lab_ids)
+        missing_in_groups = sorted(lab_ids - grp_ids)
+        if missing_in_labels or missing_in_groups:
+            raise ValueError(
+                "groups.csv and labels.csv list different trees "
+                f"(missing in labels: {missing_in_labels[:5]}; "
+                f"missing in groups: {missing_in_groups[:5]})"
+            )
+        labelled_ids = set(labels.loc[labels["label_status"] == "labelled", "tree_id"].astype(str))
+        active_groups = active_groups[active_groups["tree_id"].isin(labelled_ids)]
+        if active_groups.empty:
+            raise ValueError("Cannot generate folds: zero 'labelled' trees found.")
+
+    active_groups = active_groups.sort_values("tree_id", kind="mergesort").reset_index(drop=True)
+    group_to_trees: dict[str, list[str]] = {}
+    tree_to_group: dict[str, str] = {}
+    for row in active_groups.itertuples(index=False):
+        group_to_trees.setdefault(row.group_id, []).append(row.tree_id)
+        tree_to_group[row.tree_id] = row.group_id
+
+    if len(group_to_trees) < n_outer_folds:
+        raise ValueError(
+            f"Too few groups: need at least {n_outer_folds} groups for {n_outer_folds} "
+            f"outer folds, got {len(group_to_trees)}."
+        )
+
+    all_trees = sorted(tree_to_group.keys())
+    fold_rows: list[dict[str, Any]] = []
+
+    for r in range(n_repeats):
+        rseed = int(derive_seed(base_seed, f"folds_repeat_{r}"))
+        outer_of = _assign_groups_balanced(group_to_trees, n_outer_folds, rseed)
+        for k in range(n_outer_folds):
+            train_group_to_trees = {
+                g: tids for g, tids in group_to_trees.items() if outer_of[g] != k
+            }
+            if len(train_group_to_trees) < n_inner_folds:
+                raise ValueError(
+                    f"Too few training groups in repeat {r} outer fold {k}: "
+                    f"need at least {n_inner_folds} for inner folds, "
+                    f"got {len(train_group_to_trees)}."
+                )
+            inner_seed = int(derive_seed(rseed, f"outer_{k}_inner"))
+            inner_of = _assign_groups_balanced(train_group_to_trees, n_inner_folds, inner_seed)
+            for tid in all_trees:
+                gid = tree_to_group[tid]
+                is_test = outer_of[gid] == k
+                fold_rows.append(
+                    {
+                        "repeat": r,
+                        "outer_fold": k,
+                        "tree_id": tid,
+                        "split": "test" if is_test else "train",
+                        "inner_fold": -1 if is_test else inner_of[gid],
+                        "group_id": gid,
+                        "seed": rseed,
+                    }
+                )
+
+    folds = pd.DataFrame(fold_rows, columns=F.FOLDS.column_names())
+    folds = folds.sort_values(["repeat", "outer_fold", "tree_id"], kind="mergesort").reset_index(
+        drop=True
+    )
+    f_errs = F.validate_folds(folds, groups=groups, labels=labels)
+    if f_errs:
+        raise ValueError("Generated folds failed validation:\n  " + "\n  ".join(f_errs))
+    return folds

@@ -30,8 +30,6 @@ class SegmentationMasks:
     sealed_surface: np.ndarray
     backend: str
     notes: list[str] = field(default_factory=list)
-    # False: the backend did not look for defects, so an empty cue means "unknown", not "none"
-    cue_measured: bool = True
 
     def __post_init__(self) -> None:
         shapes = {self.trunk.shape, self.cue.shape, self.sealed_surface.shape}
