@@ -8,7 +8,9 @@ integration gates. No real data or tree IDs belong in this repository.
   It uses the four approved covariates and, for B1/B2, medians of valid cue views.
   Numeric imputation, scaling and categorical encoding are fitted on the training fold;
   unseen categories are ignored. Estimator settings are fixed, not the final equal-budget
-  nested search or calibration. A training fold without both classes fails.
+  nested search or calibration. `make_baseline_spec` accepts explicit candidate settings
+  for Saee's nested runner; it does not choose an analysis grid or approve a budget. A
+  training fold without both classes fails.
 * `fit_sound_detector` fits the existing three detector implementations and a percentile
   reference using disjoint sets of sound training trees. It is preparation for the gate,
   not an M1–M3 implementation; K4 depends on Saee's M0 interface. Its tree-level held-out
@@ -17,14 +19,20 @@ integration gates. No real data or tree IDs belong in this repository.
 * `grouped_shortcut_probe` produces group-held-out predictions of a supplied site or
   survey-period target from explicit `cue_*` or `emb_*` features. It does not choose a
   success threshold, solve class/group confounding, or authorize a real-data run.
+  `scripts/28_shortcut_probe.py` aggregates valid views and writes aggregate-only reports;
+  the input metadata must cover exactly the same trees as the usable image features.
 * `scripts/27_stage1_plan_counts.py` can calculate P-G01 and parts of P-C01 from matching
   private v3 view, Step 0 and label-source tables. It validates the expected usable count
-  and label agreement and outputs aggregates only. Survey-period and sensitivity counts
-  remain pending and cannot be guessed from missing inputs. Review disclosure risk of small
+  and label agreement and outputs aggregates only. It does not calculate survey-period or
+  sensitivity counts; a separate private audit is needed. Review disclosure risk of small
   categories before sharing. Never commit the private input files.
+* `scripts/29_audit_flagged_slices.py` checks whether excluding thin/odd picture slices
+  changes 30% labels, including possible rounding ambiguity. It prints aggregates, not IDs.
+  Its output is not independent ground truth or a test of segmentation accuracy.
 
-Remaining: run and check the requested actual aggregate counts once the private metadata
-is accessible; implement the full probe integration and the common model-selection budget;
+Remaining: share the privately checked aggregate counts through an authorized private channel;
+resolve the exact survey-period definition and handling of missing scan heights; agree the
+common model-selection budget and complete the full probe integration;
 coordinate K4 with K2; complete the later I1/I2/I3 work only when dependencies and gates
 are satisfied. The analysis plan still contains open decisions (including K5 handling),
 and OSF registration must not be represented as complete.

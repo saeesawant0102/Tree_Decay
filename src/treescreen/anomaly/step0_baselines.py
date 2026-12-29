@@ -6,6 +6,8 @@ claim of real-data validation. All preprocessing is fitted on training trees.
 
 from __future__ import annotations
 
+from functools import partial
+
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -24,12 +26,21 @@ _NUMERIC = ("height_m", "dbh_cm")
 class Stage1Baseline:
     """B1cov, B1 or B2. The runner must instantiate a fresh model per fold."""
 
-    def __init__(self, model_id: str = "B1cov", *, c_reg: float = 1.0):
+    def __init__(
+        self, model_id: str = "B1cov", *, c_reg: float = 1.0, max_leaf_nodes: int | None = None
+    ):
         if model_id not in {"B1cov", "B1", "B2"}:
             raise ValueError("model_id must be B1cov, B1 or B2")
         if not np.isfinite(c_reg) or c_reg <= 0:
             raise ValueError("c_reg must be finite and positive")
+        if max_leaf_nodes is not None and (
+            isinstance(max_leaf_nodes, bool)
+            or not isinstance(max_leaf_nodes, int)
+            or max_leaf_nodes < 2
+        ):
+            raise ValueError("max_leaf_nodes must be an integer of at least two")
         self.model_id, self.c_reg = model_id, c_reg
+        self.max_leaf_nodes = max_leaf_nodes
 
     def _frame(self, data: TrainData | TestData) -> pd.DataFrame:
         ids = list(data.tree_ids)
@@ -96,8 +107,15 @@ class Stage1Baseline:
         x = self.preprocessor_.fit_transform(frame)
         if self.model_id == "B2":
             self.models_ = [
-                HistGradientBoostingClassifier(random_state=train.seed),
-                RandomForestClassifier(n_estimators=100, random_state=train.seed, n_jobs=1),
+                HistGradientBoostingClassifier(
+                    random_state=train.seed, max_leaf_nodes=self.max_leaf_nodes or 31
+                ),
+                RandomForestClassifier(
+                    n_estimators=100,
+                    random_state=train.seed,
+                    n_jobs=1,
+                    max_leaf_nodes=self.max_leaf_nodes,
+                ),
             ]
         else:
             self.models_ = [
@@ -111,3 +129,26 @@ class Stage1Baseline:
         x = self.preprocessor_.transform(self._frame(test))
         values = np.mean([model.predict_proba(x)[:, 1] for model in self.models_], axis=0)
         return pd.Series(values, index=list(test.tree_ids), dtype=float)
+
+
+def make_baseline_spec(model_id: str, candidates: list[dict]):
+    """Create explicit candidates for Saee's nested runner; no grid is pre-approved.
+
+    The runner enforces equal candidate budgets and selects on inner folds. Callers
+    must supply the choices agreed for the analysis instead of guessing defaults.
+    """
+    from treescreen.pipeline.cv_runner import ModelSpec
+
+    if model_id not in {"B1cov", "B1", "B2"} or not candidates:
+        raise ValueError("a known model and at least one candidate are required")
+    allowed = {"max_leaf_nodes"} if model_id == "B2" else {"c_reg"}
+    if any(not isinstance(cfg, dict) or set(cfg) != allowed for cfg in candidates):
+        raise ValueError(f"each {model_id} candidate must contain exactly {sorted(allowed)}")
+    for cfg in candidates:
+        Stage1Baseline(model_id, **cfg)  # validate values before passing to the runner
+    return ModelSpec(
+        model_id=model_id,
+        candidates=tuple(partial(Stage1Baseline, model_id, **cfg) for cfg in candidates),
+        candidate_configs=tuple(dict(cfg) for cfg in candidates),
+        is_probability=True,
+    )

@@ -7,8 +7,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from treescreen.anomaly.step0_baselines import Stage1Baseline
+from treescreen.anomaly.step0_baselines import Stage1Baseline, make_baseline_spec
 from treescreen.interfaces import build_fold, check_scores, load_bundle, run_local_cv
+from treescreen.pipeline.cv_runner import run_cv
 
 pytestmark = pytest.mark.synthetic
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "step0"
@@ -48,3 +49,15 @@ def test_covariate_baseline_integrates_with_fold_runner():
     result = run_local_cv(Stage1Baseline, bundle, repeats=[0])
     assert len(result) == len(bundle.folds.query("repeat == 0 and split == 'test'"))
     assert set(result.model_id) == {"B1cov"}
+
+
+def test_explicit_candidate_grid_uses_nested_runner_and_validates_config():
+    bundle = load_bundle(FIXTURE)
+    spec = make_baseline_spec("B1cov", [{"c_reg": 0.5}, {"c_reg": 2.0}])
+    result = run_cv(bundle, [spec], repeats=[0], tuning_budget=2)
+    assert len(result["predictions"]) == len(bundle.folds.query("repeat == 0 and split == 'test'"))
+    assert set(result["predictions"].model_id) == {"B1cov"}
+    with pytest.raises(ValueError, match="exactly"):
+        make_baseline_spec("B2", [{"c_reg": 1.0}])
+    with pytest.raises(ValueError, match="at least two"):
+        make_baseline_spec("B2", [{"max_leaf_nodes": 1}])
