@@ -11,13 +11,16 @@ integration gates. No real data or tree IDs belong in this repository.
   nested search or calibration. `make_baseline_spec` accepts explicit candidate settings
   for Saee's nested runner; it does not choose an analysis grid or approve a budget. A
   training fold without both classes fails.
+  Synthetic tests exercise each of B1cov, B1 and B2 through the nested runner with
+  two explicit candidates; this does not validate the eventual choice of candidates.
 * `fit_sound_detector` fits the existing three detector implementations and a percentile
   reference using disjoint sets of sound training trees. It is preparation for the gate,
   not an M1–M3 implementation; K4 depends on Saee's M0 interface. Its tree-level held-out
   calibration procedure is a development choice that must be checked against the agreed
   analysis plan before real use.
   `score_detector_views` scores only requested trees, marks incomplete cue vectors unusable,
-  and preserves NaN scores for those views. Synthetic tests exercise its output through
+  preserves NaN scores for those views, and rejects a cue order different from fitting.
+  Synthetic tests exercise its output through
   the existing M1 gate; it is not an implementation of the missing M0 model.
 * `grouped_shortcut_probe` produces group-held-out predictions of a supplied site or
   survey-period target from explicit `cue_*` or `emb_*` features. It does not choose a

@@ -51,12 +51,23 @@ def test_covariate_baseline_integrates_with_fold_runner():
     assert set(result.model_id) == {"B1cov"}
 
 
-def test_explicit_candidate_grid_uses_nested_runner_and_validates_config():
+@pytest.mark.parametrize(
+    ("model_id", "candidates"),
+    [
+        ("B1cov", [{"c_reg": 0.5}, {"c_reg": 2.0}]),
+        ("B1", [{"c_reg": 0.5}, {"c_reg": 2.0}]),
+        ("B2", [{"max_leaf_nodes": 4}, {"max_leaf_nodes": 8}]),
+    ],
+)
+def test_explicit_candidate_grid_uses_nested_runner(model_id, candidates):
     bundle = load_bundle(FIXTURE)
-    spec = make_baseline_spec("B1cov", [{"c_reg": 0.5}, {"c_reg": 2.0}])
+    spec = make_baseline_spec(model_id, candidates)
     result = run_cv(bundle, [spec], repeats=[0], tuning_budget=2)
     assert len(result["predictions"]) == len(bundle.folds.query("repeat == 0 and split == 'test'"))
-    assert set(result["predictions"].model_id) == {"B1cov"}
+    assert set(result["predictions"].model_id) == {model_id}
+
+
+def test_candidate_grid_rejects_invalid_config():
     with pytest.raises(ValueError, match="exactly"):
         make_baseline_spec("B2", [{"c_reg": 1.0}])
     with pytest.raises(ValueError, match="at least two"):
