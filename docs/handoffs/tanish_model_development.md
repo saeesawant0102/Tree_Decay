@@ -36,6 +36,25 @@ integration gates. No real data or tree IDs belong in this repository.
   changes 30% labels, including possible rounding ambiguity. It prints aggregates, not IDs.
   Its output is not independent ground truth or a test of segmentation accuracy.
 
+## Analysis-plan handoff
+
+The private aggregate report contains populated-group, label-source, genus, leaf-type,
+and sensitivity counts. The capture-month breakdown is only a proposed proxy for survey
+period, and missing scan-height handling remains unresolved. The Drive aggregate JSON
+predates the separate exact flagged-slice audit; consult the private report for that
+audit rather than interpreting its conservative alternative as the planned rule.
+
+The draft analysis plan currently specifies `label_source == "report"` for its Word
+report-only sensitivity analysis. The dataset builder's `protocol_labels` instead labels
+Word `.docx` reports as `protocol` (see `src/treescreen/data/protocols.py`). On the v3
+source table this distinction matters: filtering for the literal `report` would not select
+the intended records. Saee and the team should reconcile the plan's wording and source
+mapping before the analysis is registered or run; do not silently change the study rule.
+
+The proposed bearing sensitivity also remains unapproved and blocked by the feature-table
+contract, which currently rejects missing azimuths. Changing that contract or performing
+the sensitivity run requires the team's agreed behavior and the corresponding integration.
+
 Remaining: share the privately checked aggregate counts through an authorized private channel;
 resolve the exact survey-period definition and handling of missing scan heights; agree the
 common model-selection budget and complete the full probe integration;
