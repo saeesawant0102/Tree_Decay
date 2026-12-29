@@ -152,7 +152,7 @@ All sensitivity runs keep the same folds, seeds, settings, and metrics as the pr
 
 ### 8.2 Other Pre-Specified Sensitivity Runs
 1. **Defect-area thresholds:** Re-evaluate at **20%** and **40%** (`threshold_pct = 20`, `threshold_pct = 40`).
-2. **Report-derived labels only:** Restrict to trees labelled from ArborSonic Word reports (`label_source == "report"`).
+2. **Report-derived labels only:** Restrict to trees labelled from ArborSonic Word reports (`label_source == "protocol"` in the v3 source labels). The report reader assigns this value in `protocol_labels`; `"report"` would not select the intended records. Confirm the mapping against the input table before the sensitivity run.
 3. **Flagged picture slices removed:** Exclude trees whose 30% label relies on a slice flagged `thin` or `odd_shape`.
 4. **Non-standard scan heights removed:** Exclude trees scanned before common ArborSonic scan heights were fixed (`StemShape == excluded` subset with photos).
 5. **By main genus and by label source:** Stratified reporting where sample size and both classes allow.

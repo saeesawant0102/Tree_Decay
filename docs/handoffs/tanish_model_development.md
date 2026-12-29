@@ -44,12 +44,12 @@ period, and missing scan-height handling remains unresolved. The Drive aggregate
 predates the separate exact flagged-slice audit; consult the private report for that
 audit rather than interpreting its conservative alternative as the planned rule.
 
-The draft analysis plan currently specifies `label_source == "report"` for its Word
-report-only sensitivity analysis. The dataset builder's `protocol_labels` instead labels
-Word `.docx` reports as `protocol` (see `src/treescreen/data/protocols.py`). On the v3
-source table this distinction matters: filtering for the literal `report` would not select
-the intended records. Saee and the team should reconcile the plan's wording and source
-mapping before the analysis is registered or run; do not silently change the study rule.
+The draft analysis plan's Word report-only sensitivity filter has been corrected from
+`label_source == "report"` to `label_source == "protocol"`, matching the dataset
+builder's `protocol_labels` for Word `.docx` reports (see `src/treescreen/data/protocols.py`).
+On the v3 source table, the former filter would not select the intended records. This is
+a source-name correction, not a change to the study rule; verify the input table before
+running and have the team review the plan before registration.
 
 The proposed bearing sensitivity also remains unapproved and blocked by the feature-table
 contract, which currently rejects missing azimuths. Changing that contract or performing
