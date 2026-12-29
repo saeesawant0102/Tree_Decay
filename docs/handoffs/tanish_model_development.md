@@ -55,6 +55,24 @@ The proposed bearing sensitivity also remains unapproved and blocked by the feat
 contract, which currently rejects missing azimuths. Changing that contract or performing
 the sensitivity run requires the team's agreed behavior and the corresponding integration.
 
+### Tanish's proposed resolutions
+
+* Use capture month from the selected RGB views as a documented survey-period proxy,
+  without claiming it establishes an exact survey date. Keep the source and missingness
+  visible, and do not supply this metadata as a decay-model feature.
+* For the stated non-standard-height exclusion, remove records explicitly marked excluded,
+  retain unknown height status without calling it standard, and separately report the
+  known-standard-only subset as a sensitivity to the unknowns.
+* Use the rule based on labels reliant on flagged slices; do not substitute the stricter
+  rule that removes every tree with any flagged slice. The private report presents both.
+* Run the global-shuffle dry run after registration and before the final real-label run.
+  This conservative ordering avoids ambiguity with the preregistration gate; log the
+  shuffled inputs and results, and retain all existing leakage checks.
+
+These are Tanish's recommendations for team review, not evidence of the other members'
+agreement, OSF registration, a completed checklist, or a real-data result. They do not
+settle the feature contract, segmentation bar, season-probe action rule, or model design.
+
 Remaining: share the privately checked aggregate counts through an authorized private channel;
 resolve the exact survey-period definition and handling of missing scan heights; agree the
 common model-selection budget and complete the full probe integration;
