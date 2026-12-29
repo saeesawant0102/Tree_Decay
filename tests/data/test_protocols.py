@@ -109,6 +109,8 @@ def test_labels_threshold_and_format(tmp_path):
     write_docx(tmp_path / "a.docx", report("020122A001", "020122A001", [("a", "150 cm", "30 %")]))
     write_docx(tmp_path / "b.docx", report("020122A002", "020122A002", [("a", "122 cm", "29 %")]))
     lab = protocol_labels(collect_reports(tmp_path)[0]).set_index("tree_id")
+    # Word report labels are called protocol in the generated source table.
+    assert set(lab.label_source) == {"protocol"}
     assert lab.loc["020122a001", "y30"] == 1.0 and lab.loc["020122a002", "y30"] == 0.0
     assert lab.loc["020122a001", "layers_height_m_pct"] == "1.5m:30.0"
     assert lab.loc["020122a002", "layers_height_m_pct"] == "1.22m:29.0"
