@@ -28,8 +28,8 @@ def fit_sound_detector(train: TrainData, kind: str, *, heldback_fraction: float 
     }
     if kind not in factories:
         raise ValueError("unknown detector kind")
-    if train.feature_views is None or len(train.cue_order) != 4:
-        raise ValueError("four per-view cues are required")
+    if train.feature_views is None or len(train.cue_order) != 4 or len(set(train.cue_order)) != 4:
+        raise ValueError("four distinct per-view cues are required")
     if not 0 < heldback_fraction < 1:
         raise ValueError("heldback_fraction must be between zero and one")
     ids = list(train.tree_ids)
@@ -58,6 +58,7 @@ def fit_sound_detector(train: TrainData, kind: str, *, heldback_fraction: float 
     held_x = rows.loc[rows.tree_id.isin(held), cols].to_numpy(dtype=float)
     split = SoundViewSet(fit_x, held_x, fitted, held)
     detector = factories[kind]().fit(split, seed=train.seed)
+    detector.cue_order_ = tuple(train.cue_order)
     scorer = PercentileScorer().fit(detector.distance(held_x))
     return detector, scorer, split
 
@@ -78,6 +79,8 @@ def score_detector_views(
     """
     if len(cue_order) != 4 or len(set(cue_order)) != 4:
         raise ValueError("exactly four distinct cues are required")
+    if getattr(detector, "cue_order_", None) != tuple(cue_order):
+        raise ValueError("cue order does not match the fitted detector")
     if not tree_ids or len(set(tree_ids)) != len(tree_ids):
         raise ValueError("requested tree IDs must be nonempty and unique")
     cols = [f"cue_{cue}" for cue in cue_order]

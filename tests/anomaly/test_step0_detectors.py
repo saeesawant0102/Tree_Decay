@@ -48,6 +48,14 @@ def test_detector_scores_only_requested_complete_views_and_rejects_duplicates():
     detector, scorer, _ = fit_sound_detector(train, "mahalanobis")
     requested = (test.tree_ids[0],)
     rows = test.feature_views.copy()
+    with pytest.raises(ValueError, match="cue order"):
+        score_detector_views(
+            rows,
+            tree_ids=requested,
+            cue_order=tuple(reversed(test.cue_order)),
+            detector=detector,
+            scorer=scorer,
+        )
     first = rows.index[rows.tree_id.eq(requested[0])][0]
     rows.loc[first, f"cue_{test.cue_order[0]}"] = np.nan
     scored = score_detector_views(
