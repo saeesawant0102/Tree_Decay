@@ -16,6 +16,9 @@ integration gates. No real data or tree IDs belong in this repository.
   not an M1–M3 implementation; K4 depends on Saee's M0 interface. Its tree-level held-out
   calibration procedure is a development choice that must be checked against the agreed
   analysis plan before real use.
+  `score_detector_views` scores only requested trees, marks incomplete cue vectors unusable,
+  and preserves NaN scores for those views. Synthetic tests exercise its output through
+  the existing M1 gate; it is not an implementation of the missing M0 model.
 * `grouped_shortcut_probe` produces group-held-out predictions of a supplied site or
   survey-period target from explicit `cue_*` or `emb_*` features. It does not choose a
   success threshold, solve class/group confounding, or authorize a real-data run.

@@ -60,3 +60,49 @@ def fit_sound_detector(train: TrainData, kind: str, *, heldback_fraction: float 
     detector = factories[kind]().fit(split, seed=train.seed)
     scorer = PercentileScorer().fit(detector.distance(held_x))
     return detector, scorer, split
+
+
+def score_detector_views(
+    views: pd.DataFrame,
+    *,
+    tree_ids: tuple[str, ...],
+    cue_order: tuple[str, ...],
+    detector,
+    scorer,
+) -> pd.DataFrame:
+    """Score the requested trees' complete views without fitting or filling cues.
+
+    The returned `effective_mask` is false when an input mask is false or any
+    required cue is nonfinite. Such rows keep NaN for rho; the gate must use the
+    effective mask and preserve its own masked-view behavior.
+    """
+    if len(cue_order) != 4 or len(set(cue_order)) != 4:
+        raise ValueError("exactly four distinct cues are required")
+    if not tree_ids or len(set(tree_ids)) != len(tree_ids):
+        raise ValueError("requested tree IDs must be nonempty and unique")
+    cols = [f"cue_{cue}" for cue in cue_order]
+    required = {"tree_id", "view_id", "view_slot", "mask", *cols}
+    if not required.issubset(views.columns):
+        raise ValueError("view table is missing required fields")
+    rows = views.loc[views.tree_id.isin(tree_ids)].copy()
+    if set(rows.tree_id) != set(tree_ids):
+        raise ValueError("view table does not cover the requested trees")
+    if rows.view_id.isna().any() or rows.view_id.duplicated().any():
+        raise ValueError("requested view IDs must be non-null and unique")
+    if rows.duplicated(["tree_id", "view_slot"]).any():
+        raise ValueError("duplicate view slot for a tree")
+    if not rows["mask"].isin([True, False]).all():
+        raise ValueError("view masks must be boolean")
+    x = rows[cols].apply(pd.to_numeric, errors="raise").to_numpy(dtype=float)
+    usable = rows["mask"].eq(True).to_numpy() & np.isfinite(x).all(axis=1)
+    result = rows[["tree_id", "view_id", "view_slot"]].copy()
+    result["effective_mask"] = usable
+    result["rho"] = np.nan
+    if usable.any():
+        rho = np.asarray(scorer.transform(detector.distance(x[usable])), dtype=float)
+        if rho.shape != (int(usable.sum()),) or not np.isfinite(rho).all():
+            raise ValueError("detector produced invalid scores")
+        if ((rho < 0) | (rho > 1)).any():
+            raise ValueError("detector percentiles must lie in [0, 1]")
+        result.loc[usable, "rho"] = rho
+    return result.reset_index(drop=True)
