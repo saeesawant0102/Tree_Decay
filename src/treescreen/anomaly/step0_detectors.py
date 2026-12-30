@@ -15,6 +15,13 @@ from treescreen.anomaly.sound import SoundViewSet
 from treescreen.interfaces.model import TrainData
 
 
+def _quantum_autoencoder():
+    """QAE for the fold; synthetic data only until DR-31 is approved (checked below)."""
+    from treescreen.quantum.qae import QuantumAutoencoder
+
+    return QuantumAutoencoder(allow_unapproved_circuit=True)
+
+
 def fit_sound_detector(train: TrainData, kind: str, *, heldback_fraction: float = 0.25):
     """Fit scaling, detector and percentile reference on disjoint sound train trees.
 
@@ -25,9 +32,15 @@ def fit_sound_detector(train: TrainData, kind: str, *, heldback_fraction: float 
         "mahalanobis": MahalanobisDetector,
         "classical_ae": ClassicalAutoencoder,
         "unentangled": UnentangledDetector,
+        "quantum_ae": _quantum_autoencoder,
     }
     if kind not in factories:
         raise ValueError("unknown detector kind")
+    if kind == "quantum_ae":
+        from treescreen.quantum.circuit import require_circuit_approval
+
+        synthetic = train.context["data_provenance"].eq("synthetic").all()
+        require_circuit_approval(allow_unapproved=bool(synthetic))
     if train.feature_views is None or len(train.cue_order) != 4 or len(set(train.cue_order)) != 4:
         raise ValueError("four distinct per-view cues are required")
     if not 0 < heldback_fraction < 1:

@@ -1,5 +1,7 @@
 # Quantum Autoencoder (QAE) Circuit Design Specification â€” DR-31
 
+> **Update, 30 December 2026 (K6):** the ring in §8 and §10 is no longer the proposal. It rates views with several abnormal cues as normal. See [`DR-31-qae-circuit.md`](../decisions/DR-31-qae-circuit.md) for the proposed layout and the comparison. The rest of this document still applies.
+
 | Field | Value |
 |---|---|
 | Decision Register ID | **DR-31** |

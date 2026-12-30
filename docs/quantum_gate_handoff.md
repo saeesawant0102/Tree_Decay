@@ -1,5 +1,7 @@
 # Quantum and gate handoff — provisional components
 
+> **Update, 30 December 2026:** the QAE and M4 now exist as a proposal under review (`docs/decisions/DR-31-qae-circuit.md`, `docs/model_spec.md`). M4 still must not be reported as available for real data.
+
 These components are software scaffolding tested on synthetic inputs, **not a scientific result or a tree-safety certification**. The project does not specify the variational QAE gate layout (DR-31); no QAE training or circuit has been implemented and M4 must not be reported as available.
 
 ## Available functions
