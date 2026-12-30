@@ -1,0 +1,43 @@
+# Cue set park_rgb_v1 = (a, beta, lambda, omega) for RGB-only park photos (CR-3 §4.3; task V3).
+# Thermal (tau) and sealing (s) are not part of this cue set and are not computed.
+# Every numeric value is a tunable design proposal, not a research fact.
+#
+#   python scripts/19_segment_trunks.py --root <dataset> --config configs/features_park.yaml
+#   python scripts/03_extract_features.py --config configs/features_park.yaml --out-dir <bundle>/features
+
+feature_schema_version: "0.1.0-provisional"
+paths_config: "configs/paths.yaml"
+primary_sessions_only: true
+cue_set: "park_rgb_v1"
+
+segmentation:
+  backend: "sam"                # sam | color_threshold | manual   (mask2former: PLANNED)
+  min_trunk_area_px: 400
+  sam:
+    checkpoint: ""              # REQUIRED for sam: path to the weights in Drive/Colab (never in Git)
+    model_type: "vit_b"
+    device: "cuda"              # "cpu" works but is slow
+    classical_prompts: true
+
+park:
+  breast_height_m: 1.3
+  flare_height_m: 0.3
+  omega_height_m: 1.0
+  defect_band_m: [0.0, 2.0]
+  width_window_frac: 0.02
+  scale_iterations: 20
+  min_views_omega: 4
+  masks_dir: "interim/masks/sam"  # 03_extract_features reads masks made by 19_segment_trunks
+
+lean:
+  min_views: 2
+  max_condition_number: 50.0
+  min_trunk_elongation: 2.0
+
+quality:
+  good_trunk_area_px: 20000       # full-resolution phone photos (3024 x 4032)
+  lean_rmse_scale_deg: 2.0
+
+outputs:
+  processed_dir: "processed"
+  interim_dir: "interim"
