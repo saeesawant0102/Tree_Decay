@@ -11,7 +11,7 @@
 **Process:**
 1. Saee shares [`docs/analysis_plan_v1.md`](analysis_plan_v1.md) and [`docs/osf_registration_draft.md`](osf_registration_draft.md) with Tanish, Avani, and Aashka.
 2. Within **2 calendar days**, each member reviews the checklist below and comments on any open conflict or undecided item.
-3. Saee updates the plan with agreed decisions, records the resulting DR entries in `MASTER_PROJECT.md` §36, and submits the OSF registration (after Tanish supplies the remaining usable-subset aggregate counts `P-G01`, `P-C01`, `P-S01`).
+3. Saee updates the plan with agreed decisions, records the resulting DR entries in `MASTER_PROJECT.md` §36, and submits the OSF registration (the aggregate counts `P-G01`, `P-C01`, `P-S01` were supplied on 2026-12-30).
 
 **Review checklist (all unchecked — review not started):**
 - [ ] **Primary question & Known Conflicts (§1, §12.1):** Confirmed `M0 vs B1-cov` narrower wording, `M0` vs. `B3` roles, and binary `y_30` target.
@@ -21,7 +21,7 @@
 - [ ] **Bearing sensitivity (§8.1, `DR-73`):** Approved Saee's 2026-12-23 decision to remove only `azimuth_deg` for the 24 `azimuth_from_manual_ring0` views (keeping views/photos/trees/labels) and assigned the nullable-`azimuth_deg` sensitivity update in `store.py`/`formats.py` (Avani/Tanish).
 - [ ] **Gate 2 & shortcut rules (§7, §12.3):** Settled segmentation bar under `CR-5`, K5 season-probe action rule, I2 shuffle tolerance band, and `P-I01` (ordering of I2 shuffle dry run vs. OSF registration).
 - [ ] **DR-63 settled (§12.3):** $H_1$ directionality (one-sided vs. two-sided) and Holm family for secondary contrasts.
-- [ ] **Usable-subset aggregate placeholders filled (§12.4):** `P-G01`, `P-C01`, `P-S01` supplied by Tanish (no per-tree values).
+- [ ] **Usable-subset aggregate placeholders filled (§12.4):** `P-G01`, `P-C01`, `P-S01` supplied by Tanish on 2026-12-30 and entered in the plan and OSF draft; Tanish to confirm they were copied correctly (no per-tree values).
 - [ ] **Prior knowledge statement verified (§10):** Confirmed no model has been run on real data and no real-data model results have been seen prior to registration.
 
 ### Reviewer Sign-Off (All Blank — Review Not Started)
