@@ -66,6 +66,9 @@ def main(argv: list[str] | None = None) -> int:
             )
         return 1
 
+    if fcfg.cue_set == "park_rgb_v1":
+        return _run_park(fcfg, cfg, args)
+
     save_masks = args.save_masks or fcfg.outputs.save_masks
     save_qc = args.save_qc or fcfg.outputs.save_qc_overlays
     ds = TreeDataset.from_config(cfg)
@@ -143,6 +146,45 @@ def main(argv: list[str] | None = None) -> int:
         f"usable views: {m['n_usable_views']} | "
         f"valid lean fits: {m['n_lean_valid']} | tau: {m['tau_calibration_status']} | "
         f"segmentation: {m['segmentation_backend']}"
+    )
+    return 0
+
+
+def _run_park(fcfg, cfg, args) -> int:
+    """Cue set park_rgb_v1 (V3): Step 0 feature tables from precomputed trunk masks."""
+    from treescreen.features.park import extract_park_features, write_park_feature_tables
+    from treescreen.features.segmentation import ManualMaskSegmenter, build_segmenter
+
+    ds = TreeDataset.from_config(cfg)
+    if (cfg.data_root / fcfg.park.masks_dir).is_dir():
+        seg = ManualMaskSegmenter(cfg.data_root, fcfg.park.masks_dir)
+        backend = f"mask_files:{fcfg.park.masks_dir}"
+    else:
+        try:
+            seg = build_segmenter(fcfg, cfg.data_root)
+        except (ConfigError, FileNotFoundError, ImportError) as exc:
+            print(
+                f"CONFIGURATION ERROR: no masks in {fcfg.park.masks_dir} and {exc}", file=sys.stderr
+            )
+            return 2
+        backend = fcfg.segmentation.backend
+    views, trees, manifest = extract_park_features(ds, seg, fcfg, backend_name=backend)
+    out_dir = (
+        Path(args.out_dir)
+        if args.out_dir
+        else cfg.data_root / fcfg.outputs.processed_dir / "features_park"
+    )
+    try:
+        write_park_feature_tables(out_dir, views, trees, manifest)
+    except ValueError as exc:
+        print(f"FEATURE VALIDATION FAILED: {exc}", file=sys.stderr)
+        return 1
+    if manifest["data_provenance"] == "synthetic":
+        print("*** SYNTHETIC DATA — NOT A SCIENTIFIC RESULT ***")
+    usable = int(views["mask"].sum())
+    print(
+        f"park_rgb_v1 features -> {out_dir} | trees: {len(trees)} | usable views: {usable} | "
+        f"masks: {backend} | a measured: {manifest['a_measured']}"
     )
     return 0
 

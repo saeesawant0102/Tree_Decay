@@ -120,3 +120,26 @@ all q    × image_quality_flag penalty (blur 0.5, glare 0.5, partial_occlusion 0
 ## 9. Open decisions touched
 
 DR-32, DR-33 (thermal), DR-41 (segmentation model), DR-42 (ground-plane correction), DR-43 (λ_v, q, lean thresholds), DR-44 (mask/NaN rules), DR-45 (manual annotation layout), DR-46 (bbox export), DR-65 / DR-71 (pilot). All remain **OPEN — proposals implemented, lead approval pending**.
+
+## 10. Cue set `park_rgb_v1` (V3, real-data study; CR-3 §4.3)
+
+Config: `configs/features_park.yaml` (`cue_set: park_rgb_v1`; τ and s are not computed). Code: `src/treescreen/features/park.py`. Output: the Step 0 feature tables (`docs/interfaces.md` §2.6), written by `scripts/03_extract_features.py --config configs/features_park.yaml` from the trunk masks made by `scripts/19_segment_trunks.py`.
+
+| Cue | Definition (implemented) | Notes |
+|---|---|---|
+| scale | **one metres-per-pixel scale per tree**: `S = DBH / mean_v w_v(base_v − 1.3/S)` (fixed point). For a convex trunk the mean width over all directions equals circumference/π = DBH (Cauchy) | A per-view scale (DBH ÷ that view's width) would force all breast-height widths to equal DBH and erase the shape ω measures. Assumes a similar camera distance in all views of a tree |
+| `w_v(row)` | pixels per row of the filled trunk mask, median over ±2 % of the trunk height | heights: `row = base − h/S`, base = lowest trunk pixel |
+| `a` | defect pixels ÷ trunk pixels in the 0–2 m band | **NaN when the mask source does not look for defects** (SAM, mask files without `_cue.png`): unknown, not zero |
+| `β` | `w_v(0.3 m)/w_v(1.3 m) − 1` | see bias below |
+| `λ` | Eq. A, unchanged (§5) | |
+| `ω` | `|w_v(1.0 m) − ŵ_v|/ŵ_v`, ŵ_v from an ellipse `(w/2)² = c0 + c1 cos2θ + c2 sin2θ` fitted to the **other** views (leave-one-out) | needs ≥ 4 usable views and three distinct 2θ directions among the others; views 180° apart add the same row |
+| `q` | `q_a = q_β` = trunk-area factor × (1 − side-border share); `q_λ` as §7; `q_ω` = area factor × min(1, (n_views − 3)/3) | × image-quality penalty |
+
+**Synthetic verification (2026-12-17; software check, not a research result):**
+- **Scale:** within 2–3 % of the true pinhole scale.
+- **λ:** within 0.04° of Eq. A truth.
+- **ω:** < 1e-9 on an exact ellipse, and < 0.05 on rendered elliptical trunks (k = 1.3, views differ by 25 % in width).
+- **β:** exactly 0 without flare, and rises with flare. It **over-states** the true flare ratio (0.22 vs 0.14 for flare 0.4 at 6 m), because the camera looks down at the trunk foot. The lowest visible pixel is the front of the base, and wider rings below 0.3 m appear in the same image rows. Correcting this needs camera height and distance, which the Hrdina photos lack, so β is a relative flare measure. The bias grows at closer range, so keep the photographer distance similar across trees.
+- **Resolution:** β is coarse at test resolution (1 px of width ≈ 0.05 in β at 240 × 400 px). Real photos are 3024 × 4032 px.
+
+Repeatability across photo rings (label-free validity): `src/treescreen/features/cue_repeatability.py`, `scripts/21_cue_repeatability.py` (ICC(1,1), within/between SD per cue; draws from `scripts/15_ingest_hrdina.py --ring k`).
