@@ -101,7 +101,7 @@ Does the multi-view RGB photo cue model (**M0**) rank internally decayed trees b
 ## 5. Validation Design and Tuning Protocol
 
 - **Validation structure:** **5 repeats $\times$ 5 outer folds** (`R = 5`, `K = 5`) with **4 nested inner folds** (`J = 4`) per outer training set, generated from `groups.csv` (`make_repeated_grouped_folds` in `src/treescreen/data/splits.py`).
-- **Validation groups (verified scope):** Across the full 280-tree (`step0_all_sheet`, 279 labelled) and 275-tree (`step0_with_pred`, 274 labelled) Step 0 tables, there are **`33` validation groups** (`lanovy-park`: 7 circuits, `Mastov`: 24 survey dates, `Karlovy-Vary`: 1, `Hory`: 1; group sizes `1–23`; `docs/handoffs/data_stream_handoff.md`). *Note: Mašťov's 24 date groups are survey-date proxies without GPS verification. How many of the 33 groups remain populated in the **143 usable trees** is a pending Tanish confirmation (`P-G01`, §12.4).*
+- **Validation groups (verified scope):** Across the full 280-tree (`step0_all_sheet`, 279 labelled) and 275-tree (`step0_with_pred`, 274 labelled) Step 0 tables, there are **`33` validation groups** (`lanovy-park`: 7 circuits, `Mastov`: 24 survey dates, `Karlovy-Vary`: 1, `Hory`: 1; group sizes `1–23`; `docs/handoffs/data_stream_handoff.md`). *Note: Mašťov's 24 date groups are survey-date proxies without GPS verification. **31 of the 33 groups** contain usable trees (size 1 to 22, median 3; `P-G01`, [`stage1_plan_counts.md`](datasets/stage1_plan_counts.md)).*
 - **Group-only splitting:** Whole groups are never split between training and test at outer or inner level. Splits use group membership only (ignoring `decayed`), deterministic SHA-256 seeds derived from `base_seed = 12345`, independent of row order.
 - **Inner-fold tuning (DR-17):** Hyperparameter candidates are selected strictly inside inner folds using pooled inner OOF scores, with an equal tuning budget enforced across tuned models. Proposed default selection metric: **`PR-AUC`** (§12.2).
 
@@ -217,11 +217,29 @@ When this analysis plan was finalised (23 December 2026), **aggregate outcome co
 - **DR-63:** $H_1$ test directionality (one-sided vs. two-sided) and Holm family for secondary contrasts.
 - **Open DRs:** DR-31 (QAE circuit, Aashka/Saee), DR-40 (`B3` backbone), DR-47/48/51/52–62.
 
-### 12.4 Remaining Human-Supplied Placeholders (Aggregate Only)
+### 12.4 Aggregate Placeholders
+
+Tanish supplied the three counts on 30 December 2026. The full tables, with groups of fewer than five trees pooled, are in [`stage1_plan_counts.md`](datasets/stage1_plan_counts.md).
 
 | ID | Exact Value Needed | Owner | Status |
 |---|---|---|---|
-| `P-G01` | Number of validation groups populated among the **143 usable trees** (out of the 33 groups in the 279/274-tree Step 0 tables) and min/median/max usable trees per group | Tanish | PENDING |
-| `P-C01` | Counts (`n`, decayed) by **survey period**, **genus**, **leaf type**, and **label source** restricted to the **143 usable trees** | Tanish | PENDING |
-| `P-S01` | Sensitivity subset counts (`n`, decayed) among the 143 usable trees: `20%`, `40%`, report-only, flagged-slice-excluded, non-standard-scan-height-excluded | Tanish | PENDING |
-| `P-I01` | Reconciling I2 real-data global-shuffle dry run timing with the rule "no model fit on real labels before OSF registration" (see S8 note) | Saee + Tanish + Team | PENDING |
+| `P-G01` | Number of validation groups populated among the **143 usable trees** (out of the 33 groups in the 279/274-tree Step 0 tables) and min/median/max usable trees per group | Tanish | **Supplied:** 31 groups; 1 / 3 / 22 trees (min / median / max) |
+| `P-C01` | Counts (`n`, decayed) by **survey period**, **genus**, **leaf type**, and **label source** restricted to the **143 usable trees** | Tanish | **Supplied.** Photo month stands in for survey period (needs team approval) |
+| `P-S01` | Sensitivity subset counts (`n`, decayed) among the 143 usable trees: `20%`, `40%`, report-only, flagged-slice-excluded, non-standard-scan-height-excluded | Tanish | **Supplied:** 20 %: 143/48; 40 %: 143/22; report-only: 82/14; flagged slices: 143/39; non-standard heights: 141/39 or 139/39 (two unknown trees: needs team approval) |
+| `P-I01` | Reconciling I2 real-data global-shuffle dry run timing with the rule "no model fit on real labels before OSF registration" (see S8 note) | Saee + Tanish + Team | PENDING. Proposed: run I2 **after** registration (§12.5) |
+
+### 12.5 Proposed Answers to the Open Items (for the two-day review)
+
+Proposals only. None is approved until all four members sign `docs/analysis_plan_review.md`.
+
+| Item | Proposal | Reason |
+|---|---|---|
+| Direction of $H_1$, Holm family (DR-63) | One-sided test, α = 0.05, for `M0 > B1-cov`. Holm family: `M1 − M0`, `M2 − M0`, `M3 − M0` | CR-3 §4.2 already says this, and CR-3 was accepted except for its §9. The team only has to confirm it |
+| Survey period | Photo month | The only date available for every usable tree; reporting only, never a model input |
+| Two trees with unknown scan height | Keep them in the main sensitivity run (141/39) and report 139/39 beside it | Unknown is not the same as non-standard; both sets have the same 39 decayed trees |
+| Order of I2 and registration (`P-I01`) | Register first, then run I2 with shuffled labels | Avoids any argument that a model saw the real tables before registration |
+| I2 pass band | Run 20 different shuffles and require the **mean** ROC-AUC of each model to lie in `[0.45, 0.55]` | With one shuffle the band `[0.40, 0.60]` is too narrow for 143 trees: on synthetic data of this size, B1-cov without any leak fell outside it in 23 of 100 shuffles (standard deviation 0.08, five repeats averaged) |
+| Score used for ranking (DR-60) | Rank on class-balanced, uncalibrated scores for every model, B1-cov included. Report calibration from a separate run | Pooling calibrated scores of different folds biases the AUC downwards (`docs/model_spec.md` §6). It would also bias `M0 vs B1-cov` if only one of them were calibrated |
+| Reading of `M4 vs M2` | Report `M2 − M0` and `M4 − M0` beside it, and say that non-inferiority alone does not show that the quantum gate does anything | M4 and M2 differ only in one input of the gate. If the gate has little effect, M4 passes the −0.05 margin automatically |
+| Quantum circuit (DR-31) | "Star" CNOT pattern | [`DR-31-qae-circuit.md`](decisions/DR-31-qae-circuit.md): the two layouts proposed earlier rate views with several abnormal cues as normal |
+| Bearing sensitivity (DR-73) | Decide how a view without lean is treated before the run | The 24 views are all six views of four trees. Under the present rule (a view needs all four cues) those trees lose every view and are scored from covariates alone, which is not what DR-73 intends |

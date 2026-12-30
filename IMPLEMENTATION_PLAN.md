@@ -134,12 +134,12 @@ Every model follows the interface from 0.2 and is tested on the fake files. A sm
 | ID | Task | Stage | Needs | Status | Evidence |
 |---|---|---|---|---|---|
 | K1 | Baselines B1-cov (covariates only: genus, leaf type, height, DBH), B1 and B2 (reuse `src/treescreen/anomaly/baselines.py`) | 2 | 0.1, 0.2 | ⬜ | |
-| K2 | Multi-view model M0 (no gate): the photo model for the main question | 2 | 0.1, 0.2 | ⬜ | |
+| K2 | Multi-view model M0 (no gate): the photo model for the main question | 2 | 0.1, 0.2 | 🟡 | M0 in `src/treescreen/models/`, spec in `docs/model_spec.md`; synthetic tests only; branch `models/heads-gate-qae`, needs review |
 | K3 | Classical anomaly detectors for M1–M3, fitted on sound training trees only (reuse `src/treescreen/anomaly/`) | 2 | 0.1, 0.2 | ⬜ | |
-| K4 | Gated models M1–M3: the gate (`src/treescreen/gating/`) on M0 with each detector | 2 | K2, K3 | ⬜ | |
+| K4 | Gated models M1–M3: the gate (`src/treescreen/gating/`) on M0 with each detector | 2 | K2, K3 | 🟡 | M1–M3: same network as M0 plus the gate, one detector each; branch `models/heads-gate-qae`, needs review |
 | K5 | Season probe: do the image features predict survey month or site? (a shortcut test) | 2 | 0.1 | ⬜ | |
-| K6 | DR-31: decide the quantum circuit (start from CR-3 §9 and `docs/design/qae_circuit_spec.md`), in a pull request Saee reviews | 2 | — | ⬜ | |
-| K7 | Quantum model M4: the QAE detector and the gate, as DR-31 sets out | 2 | K4, K6 | ⬜ | |
+| K6 | DR-31: decide the quantum circuit (start from CR-3 §9 and `docs/design/qae_circuit_spec.md`), in a pull request Saee reviews | 2 | — | 🟡 | "Star" layout proposed in `docs/decisions/DR-31-qae-circuit.md`: ring and chain rate views with several abnormal cues as normal. Refuses real data until approved; branch `models/heads-gate-qae`, needs review |
+| K7 | Quantum model M4: the QAE detector and the gate, as DR-31 sets out | 2 | K4, K6 | 🟡 | M4: QAE detector plus the same gate, runs in the shared runner on synthetic data; blocked on real data by K6; branch `models/heads-gate-qae`, needs review |
 | K8 | Merge K1–K7 by pull request, ready for Tanish to run at I2 | 2 | K1–K7 | ⬜ | |
 
 ---
@@ -230,6 +230,7 @@ Aggregates only; details in [`docs/datasets/hrdina_aidecay.md`](docs/datasets/hr
 
 | Date | Who | What | Task |
 |---|---|---|---|
+| 2026-12-30 | Saee's stream (agent) | M0, gated models M1–M3, QAE circuit proposal and M4 on `models/heads-gate-qae` (synthetic tests only); counts `P-G01`, `P-C01`, `P-S01` from Tanish entered in the analysis plan and OSF draft, with proposed answers to the open items (§12.5) | K2, K4, K6, K7, S6, S7 |
 | 2026-12-23 | Saee | Finalised S6 (`docs/analysis_plan_v1.md`) with authoritative `stage1_counts.md` figures, photo-selection bias, bearing sensitivity (`DR-73`), and prior knowledge statement; created `docs/osf_registration_draft.md`; aligned `docs/analysis_plan_review.md`; verified S2–S5 merged in `5b08518` (synthetic only; ready for PR 2 / 2-day review) | S1–S8 (Stage B prep) |
 | 2026-12-23 | Tanish (agent) | 74 trees without a findable north left out (CR-4); 116 agent reference outlines with masks in build v3 (CR-5); Stage 1 counts doc for Saee | T4, T9, T11 |
 | 2026-12-23 | Tanish (agent) | CR-4 (photo gaps, Dr Hrdina unreachable); 4 trees fixed by hand after a photo check; `stage1_dataset_v3` VALID (143 trees); counts refreshed | T4, T5, T9, T10 |
