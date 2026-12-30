@@ -1,0 +1,20 @@
+# M0-M4 multi-view model (K2, K4, K7). Initial values from MASTER §17: tunable proposals,
+# not findings. Any tuning happens on inner folds only, with equal budgets (DR-17, DR-61).
+model:
+  conv_channels: 16
+  conv_kernel: 3            # circular over the six bearings
+  view_hidden: 32
+  attention_hidden: 16
+  mlp_hidden: 32
+  dropout: 0.1
+train:
+  learning_rate: 1.0e-3
+  gate_learning_rate: 2.0e-2  # M1-M4 gate only; at the common rate the gate stays near 1
+  weight_decay: 1.0e-4
+  max_epochs: 200
+  patience: 20              # early stopping on internal validation trees only
+  n_seeds: 10               # final predictions average this many networks
+  n_seeds_internal: 3       # networks per internal split (epoch choice and calibration)
+  calibrate: false          # false: score for ranking. true: probability for Brier and
+                            # reliability only. Calibrated scores of different folds have
+                            # different offsets and must not be ranked together.

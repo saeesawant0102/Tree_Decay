@@ -27,7 +27,12 @@ class Stage1Baseline:
     """B1cov, B1 or B2. The runner must instantiate a fresh model per fold."""
 
     def __init__(
-        self, model_id: str = "B1cov", *, c_reg: float = 1.0, max_leaf_nodes: int | None = None
+        self,
+        model_id: str = "B1cov",
+        *,
+        c_reg: float = 1.0,
+        max_leaf_nodes: int | None = None,
+        class_weight: str | None = None,
     ):
         if model_id not in {"B1cov", "B1", "B2"}:
             raise ValueError("model_id must be B1cov, B1 or B2")
@@ -39,7 +44,12 @@ class Stage1Baseline:
             or max_leaf_nodes < 2
         ):
             raise ValueError("max_leaf_nodes must be an integer of at least two")
+        if class_weight not in {None, "balanced"}:
+            raise ValueError("class_weight must be None or 'balanced'")
         self.model_id, self.c_reg = model_id, c_reg
+        # "balanced" gives a ranking score whose level does not follow the decay rate of the
+        # training fold (docs/model_spec.md §6); it is then not a probability.
+        self.class_weight = class_weight
         self.max_leaf_nodes = max_leaf_nodes
 
     def _frame(self, data: TrainData | TestData) -> pd.DataFrame:
@@ -108,18 +118,26 @@ class Stage1Baseline:
         if self.model_id == "B2":
             self.models_ = [
                 HistGradientBoostingClassifier(
-                    random_state=train.seed, max_leaf_nodes=self.max_leaf_nodes or 31
+                    random_state=train.seed,
+                    max_leaf_nodes=self.max_leaf_nodes or 31,
+                    class_weight=self.class_weight,
                 ),
                 RandomForestClassifier(
                     n_estimators=100,
                     random_state=train.seed,
                     n_jobs=1,
                     max_leaf_nodes=self.max_leaf_nodes,
+                    class_weight=self.class_weight,
                 ),
             ]
         else:
             self.models_ = [
-                LogisticRegression(C=self.c_reg, random_state=train.seed, max_iter=1000)
+                LogisticRegression(
+                    C=self.c_reg,
+                    random_state=train.seed,
+                    max_iter=1000,
+                    class_weight=self.class_weight,
+                )
             ]
         for model in self.models_:
             model.fit(x, y)
@@ -131,7 +149,7 @@ class Stage1Baseline:
         return pd.Series(values, index=list(test.tree_ids), dtype=float)
 
 
-def make_baseline_spec(model_id: str, candidates: list[dict]):
+def make_baseline_spec(model_id: str, candidates: list[dict], *, class_weight: str | None = None):
     """Create explicit candidates for Saee's nested runner; no grid is pre-approved.
 
     The runner enforces equal candidate budgets and selects on inner folds. Callers
@@ -145,10 +163,15 @@ def make_baseline_spec(model_id: str, candidates: list[dict]):
     if any(not isinstance(cfg, dict) or set(cfg) != allowed for cfg in candidates):
         raise ValueError(f"each {model_id} candidate must contain exactly {sorted(allowed)}")
     for cfg in candidates:
-        Stage1Baseline(model_id, **cfg)  # validate values before passing to the runner
+        Stage1Baseline(
+            model_id, class_weight=class_weight, **cfg
+        )  # validate values before passing to the runner
     return ModelSpec(
         model_id=model_id,
-        candidates=tuple(partial(Stage1Baseline, model_id, **cfg) for cfg in candidates),
+        candidates=tuple(
+            partial(Stage1Baseline, model_id, class_weight=class_weight, **cfg)
+            for cfg in candidates
+        ),
         candidate_configs=tuple(dict(cfg) for cfg in candidates),
-        is_probability=True,
+        is_probability=class_weight is None,
     )
